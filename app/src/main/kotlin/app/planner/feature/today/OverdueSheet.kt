@@ -2,6 +2,8 @@ package app.planner.feature.today
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -34,7 +36,9 @@ import app.planner.core.domain.overdue.OverdueGroup
 import java.time.LocalDate
 
 /**
- * Разбор хвостов: по одной задаче или всё сразу. «Не сейчас» прячет баннер до завтра —
+ * Разбор хвостов: по одной задаче или всё сразу. У задачи — «Сегодня», «Завтра», «В список» и «Готово»
+ * (сделала — отметить сразу, без переноса вручную). Разобрали всё — шторка закрывается сама (TodayScreen).
+ * «Не сейчас» прячет баннер до завтра —
  * без упрёков, задачи никуда не денутся.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -45,6 +49,7 @@ fun OverdueSheet(
     onDismiss: () -> Unit,
     onSchedule: (Task, Slot) -> Unit,
     onReturnToList: (Task) -> Unit,
+    onDone: (Task) -> Unit,
     onAllToToday: () -> Unit,
     onAllBack: () -> Unit,
     onNotNow: () -> Unit,
@@ -58,6 +63,7 @@ fun OverdueSheet(
             today = today,
             onSchedule = onSchedule,
             onReturnToList = onReturnToList,
+            onDone = onDone,
             onAllToToday = onAllToToday,
             onAllBack = onAllBack,
             onNotNow = onNotNow,
@@ -77,6 +83,7 @@ fun OverdueSheetBody(
     today: LocalDate,
     onSchedule: (Task, Slot) -> Unit,
     onReturnToList: (Task) -> Unit,
+    onDone: (Task) -> Unit,
     onAllToToday: () -> Unit,
     onAllBack: () -> Unit,
     onNotNow: () -> Unit,
@@ -105,6 +112,7 @@ fun OverdueSheetBody(
                                 )
                             },
                             onBack = { onReturnToList(task) },
+                            onDone = { onDone(task) },
                         )
                     }
                 }
@@ -138,12 +146,14 @@ fun OverdueSheetBody(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun OverdueItem(
     task: Task,
     onToday: () -> Unit,
     onTomorrow: () -> Unit,
     onBack: () -> Unit,
+    onDone: () -> Unit,
 ) {
     Column(Modifier.padding(vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -158,8 +168,11 @@ private fun OverdueItem(
                 style = MaterialTheme.typography.labelMedium
             )
         }
-        Row(
+        // FlowRow — ряд, который сам переносит кнопки на вторую строку, если в одну не влезают
+        // (четыре кнопки на узком телефоне или крупном шрифте)
+        FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.padding(top = 8.dp, bottom = 8.dp)
         ) {
             PaperChip(stringResource(R.string.day_today), selected = false, onClick = onToday)
@@ -170,6 +183,8 @@ private fun OverdueItem(
                 selected = false,
                 onClick = onBack,
             )
+            // Уже сделала — отметить прямо отсюда (перенесётся на сегодня как сделанное)
+            PaperChip(stringResource(R.string.action_done), selected = false, onClick = onDone)
         }
         DashedRule()
     }

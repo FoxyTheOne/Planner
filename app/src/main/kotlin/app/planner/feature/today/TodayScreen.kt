@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
@@ -106,6 +107,10 @@ fun TodayScreen(
     // Открыто ли окно «Добавить» (кнопка «+»)
     var adding by rememberSaveable { mutableStateOf(false) }
     var showOverdue by rememberSaveable { mutableStateOf(false) }
+    // Разобрали всё — шторке больше нечего показывать, закрываем её сами (не заставляем жать «Не сейчас»).
+    // LaunchedEffect срабатывает, когда меняется ключ: стало пусто — закрыли
+    val nothingOverdue = state.overdueCount == 0
+    LaunchedEffect(nothingOverdue) { if (nothingOverdue) showOverdue = false }
     // Какое лекарство открыто в редакторе (id; 0 — новое); null — закрыт
     var editingMedication by rememberSaveable(stateSaver = MedicationTargetSaver) {
         mutableStateOf<MedicationTarget?>(null)
@@ -216,6 +221,7 @@ fun TodayScreen(
             onDismiss = { showOverdue = false },
             onSchedule = viewModel::schedule,
             onReturnToList = viewModel::returnToList,
+            onDone = viewModel::completeOverdue,
             onAllToToday = { viewModel.allOverdueToToday(); showOverdue = false },
             onAllBack = { viewModel.allOverdueBackToLists(); showOverdue = false },
             onNotNow = { viewModel.hideOverdueBannerForToday(); showOverdue = false },

@@ -179,6 +179,7 @@ private fun OverdueSheetPreview() = SheetSurface {
         today = SampleData.today,
         onSchedule = { _, _ -> },
         onReturnToList = {},
+        onDone = {},
         onAllToToday = {},
         onAllBack = {},
         onNotNow = {},
