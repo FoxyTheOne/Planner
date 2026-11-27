@@ -437,6 +437,9 @@ class TaskCommands @Inject constructor(
      * Убрать правило из базы. Что будет с его днями, ставшими задачами:
      * - у дела отмеченные дни остаются в истории обычными задачами (внешний ключ SET_NULL
      *   обнуляет им ruleId): «в среду полила цветы» — это правда, и её видно в «Неделе»;
+     * - несделанные дни дела (перенесённые, пропущенные, просроченные) удаляются: повторение закончили —
+     *   значит, и его хвосты больше не нужны. Иначе перенесённый на пятницу день так и остался бы
+     *   обычной задачей, и её пришлось бы искать и удалять отдельно;
      * - у привычки отметки удаляются. Сами по себе они ничего не значат, а без правила стали бы
      *   обычными сделанными задачами «Вода» — по одной в каждом прошедшем дне «Недели».
      *
@@ -450,7 +453,11 @@ class TaskCommands @Inject constructor(
         val afterDone = tasks.getAfterDoneTasks(rule.id)
         afterDone.filter { it.status == TaskStatus.OPEN }.forEach { tasks.delete(it) }
         // Сначала отметки, потом правило: после удаления правила у них уже не будет ruleId
-        if (rule.isHabit) tasks.deleteOccurrenceTasks(rule.id)
+        if (rule.isHabit) {
+            tasks.deleteOccurrenceTasks(rule.id)
+        } else {
+            days.filter { it.status != TaskStatus.DONE }.forEach { tasks.delete(it) }
+        }
         rules.delete(rule)
         return days + afterDone
     }

@@ -55,7 +55,7 @@ import java.time.LocalTime
  * @param initialReminder напоминание задачи сейчас; в onConfirm приходит то, что выбрали
  *   (null — без напоминания), уже подогнанное под новое время (Reminders.fitting).
  * @param onSkip есть только у дня повторения: кнопка «Пропустить этот раз» внизу.
- * @param onEditAllDays тоже только у дня повторения: под заголовком «Только этот раз · Изменить все дни».
+ * @param onEditAllDays тоже только у дня повторения: под заголовком «Это один день повторения · Всё повторение».
  *   Шторка переносит один день, и без подписи казалось, что поменялось всё повторение.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -124,15 +124,7 @@ fun ScheduleSheetBody(
             .padding(bottom = 16.dp),
     ) {
         Text(stringResource(R.string.schedule_title), style = MaterialTheme.typography.titleLarge)
-        if (onEditAllDays != null) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    stringResource(R.string.occurrence_only_this),
-                    color = PlannerTheme.paper.inkMuted
-                )
-                TextButton(onClick = onEditAllDays) { Text(stringResource(R.string.occurrence_edit_all)) }
-            }
-        }
+        if (onEditAllDays != null) OccurrenceHeader(onOpenRepeat = onEditAllDays)
         Spacer(Modifier.height(12.dp))
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),

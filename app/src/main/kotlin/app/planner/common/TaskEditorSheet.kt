@@ -93,6 +93,9 @@ import java.time.MonthDay
  * @param onSave получает всё, что ввели, одним объектом [EditorResult].
  * @param goals все цели — для строки «Помогает цели» у привычки; [initialHabitGoalId] — с какой целью
  *   привычка уже связана (null — ни с какой).
+ * @param onEditAllDays, [onStopRepeat], [onPauseRepeat] — только у одного дня повторения (и у «следующего
+ *   раза» повторения «после выполнения»): открыть всё повторение, закончить его, поставить на паузу.
+ *   Если они есть, «Удалить» сначала спрашивает: только этот раз, больше не повторять или пауза.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -114,6 +117,8 @@ fun TaskEditorSheet(
     initialHabitGoalId: Long? = null,
     initialPrepDays: Int? = null,
     onEditAllDays: (() -> Unit)? = null,
+    onStopRepeat: (() -> Unit)? = null,
+    onPauseRepeat: ((until: LocalDate?) -> Unit)? = null,
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -136,6 +141,8 @@ fun TaskEditorSheet(
             initialHabitGoalId = initialHabitGoalId,
             initialPrepDays = initialPrepDays,
             onEditAllDays = onEditAllDays,
+            onStopRepeat = onStopRepeat,
+            onPauseRepeat = onPauseRepeat,
         )
     }
 }
@@ -202,6 +209,11 @@ fun TaskEditorSheet(
             initialHabitGoalId = target.habitGoalId,
             initialPrepDays = target.prepDays,
             onEditAllDays = ruleOfDay?.let { rule -> { onOpenRule(rule) } },
+            // «Больше не повторять» — то же, что «Удалить» в редакторе всего повторения: туда приходит
+            // черновик правила (EditorTarget.forRule), и TaskCommands.delete удаляет правило целиком.
+            // Так экранам не нужен ещё один обработчик — хватает уже переданного onDelete
+            onStopRepeat = ruleOfDay?.let { rule -> { onDelete(EditorTarget.forRule(rule, today).task); onDismiss() } },
+            onPauseRepeat = ruleOfDay?.let { rule -> { until -> onPause(rule.id, until); onDismiss() } },
         )
     }
 }
@@ -230,6 +242,8 @@ fun TaskEditorSheetBody(
     initialHabitGoalId: Long? = null,
     initialPrepDays: Int? = null,
     onEditAllDays: (() -> Unit)? = null,
+    onStopRepeat: (() -> Unit)? = null,
+    onPauseRepeat: ((until: LocalDate?) -> Unit)? = null,
 ) {
     // Новое — не задача из базы (id = 0), не правка уже существующего повторения (ruleId) и не день
     // повторения, ещё не ставший задачей (у него тоже id = 0, но он уже есть: «Сохранить», а не «Добавить»)
@@ -278,6 +292,11 @@ fun TaskEditorSheetBody(
 
     // Открыт вопрос «Только этот раз или все дни?» (см. requestSave)
     var askScope by rememberSaveable { mutableStateOf(false) }
+    // Открыт вопрос «Удалить только этот раз, больше не повторять или пауза?» (у дня повторения)
+    var askDelete by rememberSaveable { mutableStateOf(false) }
+    // Пауза из редактора всего повторения (onPause) или из вопроса при удалении дня (onPauseRepeat) —
+    // шторка выбора срока одна и та же, разница только в том, кому передать ответ
+    val pauseAction = onPause ?: onPauseRepeat
 
     fun save(allDays: Boolean) {
         if (!canSave) return
@@ -332,17 +351,9 @@ fun TaskEditorSheetBody(
             .padding(bottom = 16.dp),
     ) {
         // --- Один день повторения: сразу сверху видно, что меняется только он, и в один тап —
-        // всё повторение. Тот же вид, что в шторке «Запланировать»: «Только этот раз · Изменить все дни» ---
+        // всё повторение. Тот же вид, что в шторке «Запланировать» (OccurrenceHeader) ---
         if (onEditAllDays != null) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.Repeat, null, tint = PlannerTheme.paper.inkMuted)
-                Text(
-                    stringResource(R.string.occurrence_only_this),
-                    color = PlannerTheme.paper.inkMuted,
-                    modifier = Modifier.padding(start = 12.dp),
-                )
-                TextButton(onClick = onEditAllDays) { Text(stringResource(R.string.occurrence_edit_all)) }
-            }
+            OccurrenceHeader(onOpenRepeat = onEditAllDays)
         }
         // --- Список: первым делом видно, куда попадёт задача.
         // Выпадающее меню, а не ряд кнопок: так удобно и при 3 списках, и при 50 ---
@@ -557,7 +568,8 @@ fun TaskEditorSheetBody(
                 .padding(top = 20.dp),
         ) {
             if (!isNew && onDelete != null) {
-                TextButton(onClick = { onDelete(initial) }) {
+                // У дня повторения «удалить» неоднозначно — сначала спрашиваем (askDelete), у остального — сразу
+                TextButton(onClick = { if (onStopRepeat != null) askDelete = true else onDelete(initial) }) {
                     Icon(Icons.Outlined.Delete, null)
                     Text(
                         stringResource(R.string.action_delete),
@@ -594,11 +606,42 @@ fun TaskEditorSheetBody(
         )
     }
 
-    if (showPause && onPause != null) {
+    // «Удалить» у одного дня повторения: что именно убрать. Варианты — столбиком: в ряд три длинные
+    // кнопки не помещаются. «Пауза…» — тут же: часто «удалить» на самом деле значит «пока не надо»
+    if (askDelete && onDelete != null) {
+        AlertDialog(
+            onDismissRequest = { askDelete = false },
+            title = { Text(stringResource(R.string.occurrence_delete_title, initial.title)) },
+            text = {
+                Column {
+                    Text(stringResource(R.string.occurrence_delete_text))
+                    Column(Modifier.padding(top = 12.dp)) {
+                        TextButton(onClick = { askDelete = false; onDelete(initial) }) {
+                            Text(stringResource(R.string.occurrence_only_this))
+                        }
+                        TextButton(onClick = { askDelete = false; onStopRepeat?.invoke() }) {
+                            Text(stringResource(R.string.occurrence_stop))
+                        }
+                        if (onPauseRepeat != null) {
+                            TextButton(onClick = { askDelete = false; showPause = true }) {
+                                Text(stringResource(R.string.occurrence_pause))
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { askDelete = false }) { Text(stringResource(R.string.action_cancel)) }
+            },
+        )
+    }
+
+    if (showPause && pauseAction != null) {
         PauseSheet(
             today = today,
             onDismiss = { showPause = false },
-            onPause = { until -> showPause = false; onPause(until) },
+            onPause = { until -> showPause = false; pauseAction(until) },
         )
     }
     if (showRepeat) {
@@ -814,4 +857,24 @@ fun slotText(slot: Slot, today: LocalDate): String {
     val day = dayText(slot.date, today)
     val detail = timeOfDayText(slot.time, slot.partOfDay)
     return listOfNotNull(day, detail).joinToString(" · ")
+}
+
+/**
+ * Строка над одним днём повторения: «↻ Это один день повторения · [Всё повторение]».
+ * Сразу видно, что правка — только этого дня, а кнопка открывает всё повторение: там поменять
+ * все дни, поставить на паузу или удалить. Одна и та же в редакторе дня и в шторке «Запланировать».
+ */
+@Composable
+fun OccurrenceHeader(onOpenRepeat: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Outlined.Repeat, null, tint = PlannerTheme.paper.inkMuted)
+        Text(
+            stringResource(R.string.occurrence_one_day),
+            color = PlannerTheme.paper.inkMuted,
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 12.dp),
+        )
+        TextButton(onClick = onOpenRepeat) { Text(stringResource(R.string.occurrence_whole_repeat)) }
+    }
 }

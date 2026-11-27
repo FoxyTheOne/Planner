@@ -72,7 +72,12 @@
     <!-- Планирование -->
     <string name="schedule_title">Plan</string>
     <string name="occurrence_only_this">Only this time</string>
-    <string name="occurrence_edit_all">Change all days</string>
+    <string name="occurrence_one_day">This is one day of a repeat</string>
+    <string name="occurrence_whole_repeat">Whole repeat</string>
+    <string name="occurrence_delete_title">Delete “%1$s”?</string>
+    <string name="occurrence_delete_text">This task repeats.</string>
+    <string name="occurrence_stop">Stop repeating</string>
+    <string name="occurrence_pause">Pause…</string>
     <string name="occurrence_all_days">All days</string>
     <string name="occurrence_scope_title">Change the repeat?</string>
     <string name="occurrence_scope_text">“%1$s” repeats. Change only this time or all days?</string>
