@@ -131,17 +131,6 @@ class WeekViewModel @Inject constructor(
         commands.save(result) { it.date in shownDays }
     }
 
-    fun createIn(slot: Slot, title: String) = viewModelScope.launch {
-        commands.create(
-            Task(
-                title = title,
-                date = slot.date,
-                partOfDay = slot.partOfDay,
-                time = slot.time
-            )
-        )
-    }
-
     /** Перетащили в режиме планирования: день известен, часть дня и время задача сохраняет свои. */
     fun dropOnDay(taskId: Long, day: LocalDate) = viewModelScope.launch {
         val task = tasks.getTask(taskId) ?: return@launch

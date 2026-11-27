@@ -58,7 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.planner.R
-import app.planner.common.AddTaskSheet
+import app.planner.common.AddSheet
 import app.planner.common.DateTexts
 import app.planner.common.DayItem
 import app.planner.common.DayItemRow
@@ -67,7 +67,6 @@ import app.planner.common.EditorTargetSaver
 import app.planner.common.SlotSaver
 import app.planner.common.TaskEditorSheet
 import app.planner.common.TaskSaver
-import app.planner.common.slotText
 import app.planner.core.designsystem.theme.PlannerTheme
 import app.planner.core.designsystem.theme.SerifFamily
 import app.planner.core.domain.model.Slot
@@ -88,6 +87,7 @@ import java.time.LocalDate
 @Composable
 fun WeekScreen(
     onOpenDay: (LocalDate) -> Unit,
+    onOpenGoal: (Long) -> Unit,
     contentPadding: PaddingValues,
     viewModel: WeekViewModel = hiltViewModel(),
 ) {
@@ -125,26 +125,18 @@ fun WeekScreen(
     )
 
     pickSlot?.let { slot ->
-        AddTaskSheet(
-            title = slotText(slot, state.today),
-            candidates = state.unscheduled,
+        // Окно «Добавить» (AddSheet): заранее выбран нажатый день — и часть дня или час, если нажали на них
+        AddSheet(
+            draft = Task(title = "", date = slot.date, partOfDay = slot.partOfDay, time = slot.time),
             lists = state.lists,
-            goalTitles = state.goalTitles,
+            today = state.today,
             onDismiss = { pickSlot = null },
+            // На «Неделе» видны все семь дней — задача на другую неделю получит «Записано на … · Показать»
+            isShown = { it.date in state.days },
+            onOpenGoal = onOpenGoal,
+            candidates = state.unscheduled,
+            goalTitles = state.goalTitles,
             onPick = { viewModel.schedule(it, slot); pickSlot = null },
-            onCreate = { viewModel.createIn(slot, it); pickSlot = null },
-            // Полный редактор: новая задача уже стоит в выбранный день (и часть дня, если выбрали)
-            onMore = { title ->
-                pickSlot = null
-                editing = EditorTarget(
-                    Task(
-                        title = title,
-                        date = slot.date,
-                        partOfDay = slot.partOfDay,
-                        time = slot.time
-                    )
-                )
-            },
         )
     }
     editing?.let { target ->

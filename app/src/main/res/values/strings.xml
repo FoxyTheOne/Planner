@@ -96,9 +96,14 @@
 
     <!-- Выбор задачи для слота -->
     <string name="pick_tab_lists">From lists</string>
-    <string name="pick_more">Note, repeat, reminder…</string>
-    <string name="add_title_new_task">New task</string>
     <string name="pick_from_lists">or pick from your lists</string>
+    <string name="add_title">Add</string>
+    <string name="add_kind_task">Task</string>
+    <string name="add_kind_repeat">Repeat</string>
+    <string name="add_kind_habit">Habit</string>
+    <string name="add_kind_medication">Medication</string>
+    <string name="add_kind_goal">Goal</string>
+    <string name="add_more_details">More: note, reminder</string>
     <string name="pick_nothing_found">Nothing found</string>
 
     <!-- Неделя -->

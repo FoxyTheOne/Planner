@@ -1,5 +1,7 @@
 package app.planner.common
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,6 +23,7 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.PauseCircle
@@ -55,8 +58,10 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import app.planner.R
 import app.planner.core.designsystem.theme.PlannerTheme
@@ -222,6 +227,14 @@ fun TaskEditorSheet(
  * Содержимое шторки без выезжающей рамки ModalBottomSheet.
  * Вынесено отдельно, чтобы его можно было показать в превью Android Studio:
  * сама шторка — всплывающее окно, а такие окна обычное превью не рисует.
+ *
+ * @param addKind редактор встроен в окно «Добавить» (AddSheet) и открыт на этой вкладке. Тогда он короче:
+ *   - заметка и напоминание — под «Подробнее» (главное видно сразу, остальное — по нажатию);
+ *   - строку повторения и переключатель «Привычка» заменяют вкладки: на «Задаче» повторения нет,
+ *     на «Повторении» и «Привычке» оно есть всегда (убрать ✕ нельзя — для этого есть вкладка «Задача»).
+ *   null — обычный редактор (открыли уже записанное).
+ * @param onTitleChange сообщает набранное название наружу — окну «Добавить», чтобы при смене вкладки
+ *   оно не потерялось.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -244,6 +257,8 @@ fun TaskEditorSheetBody(
     onEditAllDays: (() -> Unit)? = null,
     onStopRepeat: (() -> Unit)? = null,
     onPauseRepeat: ((until: LocalDate?) -> Unit)? = null,
+    addKind: AddKind? = null,
+    onTitleChange: (String) -> Unit = {},
 ) {
     // Новое — не задача из базы (id = 0), не правка уже существующего повторения (ruleId) и не день
     // повторения, ещё не ставший задачей (у него тоже id = 0, но он уже есть: «Сохранить», а не «Добавить»)
@@ -255,8 +270,14 @@ fun TaskEditorSheetBody(
     // rememberSaveable — то же, что remember, но значение переживает и поворот экрана
     //   (Android пересоздаёт окно, и обычный remember всё бы забыл). Свои классы (Slot) он
     //   сохранять не умеет — для них указываем stateSaver из Savers.kt.
-    // by — читать и писать `title` как обычную переменную, без `.value`.
-    var title by rememberSaveable { mutableStateOf(initial.title) }
+    // by — читать и писать `note` как обычную переменную, без `.value`.
+    // Название — TextFieldValue: это текст вместе с положением курсора. Курсор сразу в конце —
+    // в окне «Добавить» название переходит с вкладки на вкладку, и печатать продолжают с того же места.
+    // TextFieldValue.Saver — готовый «упаковщик» для rememberSaveable (переживёт поворот экрана)
+    var titleField by rememberSaveable(stateSaver = TextFieldValue.Saver) {
+        mutableStateOf(TextFieldValue(initial.title, TextRange(initial.title.length)))
+    }
+    val title = titleField.text
     var note by rememberSaveable { mutableStateOf(initial.note) }
     var listId by rememberSaveable { mutableStateOf(initial.listId) }
     // null — выбран существующий список; строка (даже пустая) — пользователь создаёт новый
@@ -280,6 +301,9 @@ fun TaskEditorSheetBody(
     // Reminders.fitting: например, убрали время — «за 30 минут» больше не от чего считать
     var reminder by rememberSaveable(stateSaver = ReminderSaver) { mutableStateOf(initial.reminder) }
     var showPause by rememberSaveable { mutableStateOf(false) }
+    // Раскрыто ли «Подробнее» (только в окне «Добавить»: в обычном редакторе видно всё сразу)
+    var showDetails by rememberSaveable { mutableStateOf(false) }
+    val details = addKind == null || showDetails
     // FocusRequester — «пульт» для поля ввода: позволяет из кода поставить в него курсор.
     // Его сохранять не нужно (и нельзя): после поворота поле создаётся заново, и пульт — тоже
     val focus = remember { FocusRequester() }
@@ -298,8 +322,13 @@ fun TaskEditorSheetBody(
     // шторка выбора срока одна и та же, разница только в том, кому передать ответ
     val pauseAction = onPause ?: onPauseRepeat
 
+    // Уже сохранили — второй раз не сохраняем. Так бывает: Enter на клавиатуре срабатывает и как символ,
+    // и как «Готово»; или по «Добавить» быстро нажали дважды. Без этого получились бы две одинаковые задачи
+    var saved by remember { mutableStateOf(false) }
+
     fun save(allDays: Boolean) {
-        if (!canSave) return
+        if (!canSave || saved) return
+        saved = true
         onSave(
             EditorResult(
                 task = initial.copy(
@@ -348,6 +377,8 @@ fun TaskEditorSheetBody(
             .padding(horizontal = 20.dp)
             .navigationBarsPadding()
             .imePadding()
+            // С клавиатурой шторка может не поместиться (особенно в окне «Добавить» с вкладками) — тогда её листают
+            .verticalScroll(rememberScrollState())
             .padding(bottom = 16.dp),
     ) {
         // --- Один день повторения: сразу сверху видно, что меняется только он, и в один тап —
@@ -435,8 +466,16 @@ fun TaskEditorSheetBody(
 
         // --- Сама задача ---
         OutlinedTextField(
-            value = title,
-            onValueChange = { title = it },
+            value = titleField,
+            onValueChange = { value ->
+                // Название — одна мысль, без переносов строки. Enter на внешней клавиатуре (или в конце
+                // вставленного текста) — это «Готово»; переносы внутри вставленного текста — пробелы
+                val pressedEnter = value.text.endsWith("\n") && value.text.count { it == '\n' } == 1
+                val clean = value.text.trimEnd('\n').replace('\n', ' ')
+                titleField = if (clean == value.text) value else TextFieldValue(clean, TextRange(clean.length))
+                onTitleChange(clean)
+                if (pressedEnter) requestSave()
+            },
             placeholder = { Text(stringResource(R.string.task_title_hint)) },
             textStyle = MaterialTheme.typography.titleMedium,
             keyboardOptions = KeyboardOptions(
@@ -449,16 +488,19 @@ fun TaskEditorSheetBody(
                 .padding(top = 16.dp)
                 .focusRequester(focus),
         )
-        OutlinedTextField(
-            value = note,
-            onValueChange = { note = it },
-            placeholder = { Text(stringResource(R.string.task_note_hint)) },
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-            minLines = 2,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 8.dp),
-        )
+        // Заметка — сразу в обычном редакторе, а в окне «Добавить» — после «Подробнее»
+        if (details) {
+            OutlinedTextField(
+                value = note,
+                onValueChange = { note = it },
+                placeholder = { Text(stringResource(R.string.task_note_hint)) },
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                minLines = 2,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+            )
+        }
 
         // --- День, Время, Напомнить, Повторять (см. DayTimeRows.kt). Пока ничего не выбрано — строка
         // выглядит как кнопка-действие («Запланировать» цветом кнопок); выбрали — видно значение и ✕ ---
@@ -498,7 +540,7 @@ fun TaskEditorSheetBody(
         }
         // --- Напомнить: у задачи с датой (без даты напоминать не о чем) и у повторения —
         // тогда напоминание о каждом его дне (у повторения день есть всегда: без даты — с сегодня) ---
-        if (current != null || repeat != null) {
+        if ((current != null || repeat != null) && details) {
             ReminderRow(
                 reminder = Reminders.fitting(reminder, current?.date ?: today, current?.time),
                 timed = current?.time != null,
@@ -509,13 +551,15 @@ fun TaskEditorSheetBody(
         // Иначе «Сделать повторяющейся» создало бы новое правило из одного дня старого.
         // У шага цели тоже нет: шаг делают один раз (а то, что повторяется, — это привычка цели)
         // И у «следующего раза» повторения «после выполнения»: оно уже есть — у его правила
-        if (!initial.isOccurrenceDay && !initial.isGoalStep && initial.afterRuleId == null) {
+        // В окне «Добавить» на вкладке «Задача» строки повторения нет: повторение — своя вкладка
+        if (!initial.isOccurrenceDay && !initial.isGoalStep && initial.afterRuleId == null && addKind != AddKind.TASK) {
             EditorActionRow(
                 icon = Icons.Outlined.Repeat,
                 value = repeat?.let { repeatSummary(it) },
                 action = stringResource(R.string.repeat_add),
                 onClick = { showRepeat = true },
-                onClear = { repeat = null },
+                // На вкладках «Повторение» и «Привычка» убрать повторение нельзя: без него это уже «Задача»
+                onClear = if (addKind == null) ({ repeat = null }) else null,
                 clearDescription = stringResource(R.string.cd_clear_repeat),
             )
             // Привычка — только у повторения: у разовой задачи «таблетки» не бывает
@@ -525,7 +569,8 @@ fun TaskEditorSheetBody(
             }
             // «После выполнения» привычкой не бывает: у привычки «таблетка» по дням, а у него одна задача
             if (repeat != null && repeat !is Repeat.AfterDone) {
-                HabitSwitchRow(checked = isHabit, onCheckedChange = { isHabit = it })
+                // В окне «Добавить» привычка это или нет, решает вкладка — переключатель не нужен
+                if (addKind == null) HabitSwitchRow(checked = isHabit, onCheckedChange = { isHabit = it })
                 // «Помогает цели» — только у привычки, и только если есть цели (или связь уже есть)
                 if (isHabit && (goals.any { !it.isAchieved } || habitGoalId != null)) {
                     HabitGoalRow(
@@ -543,6 +588,14 @@ fun TaskEditorSheetBody(
                         ), // под текстом, а не под значком
                     )
                 }
+            }
+        }
+        // --- «Подробнее»: в окне «Добавить» заметка и напоминание спрятаны, чтобы главное было видно сразу.
+        // Нажали — они появляются на своих местах (заметка под названием, напоминание под временем) ---
+        if (!details) {
+            TextButton(onClick = { showDetails = true }, modifier = Modifier.padding(top = 4.dp)) {
+                Icon(Icons.Outlined.ExpandMore, null, Modifier.padding(end = 6.dp))
+                Text(stringResource(R.string.add_more_details))
             }
         }
         // --- Пауза: только у уже сохранённого повторения (onPause передают, когда открыто правило) ---
@@ -653,6 +706,7 @@ fun TaskEditorSheetBody(
             pauses = rulePauses,
             onDismiss = { showRepeat = false },
             onDone = { repeat = it; showRepeat = false },
+            withAfterDone = addKind != AddKind.HABIT,
         )
     }
 }
@@ -849,14 +903,6 @@ fun dayText(date: LocalDate, today: LocalDate): String = when (date) {
     today -> stringResource(R.string.day_today)
     today.plusDays(1) -> stringResource(R.string.day_tomorrow)
     else -> DateTexts.weekdayDayMonth(date)
-}
-
-/** «Завтра · утро», «Вт, 29 сентября · 10:30» — дата задачи словами. */
-@Composable
-fun slotText(slot: Slot, today: LocalDate): String {
-    val day = dayText(slot.date, today)
-    val detail = timeOfDayText(slot.time, slot.partOfDay)
-    return listOfNotNull(day, detail).joinToString(" · ")
 }
 
 /**

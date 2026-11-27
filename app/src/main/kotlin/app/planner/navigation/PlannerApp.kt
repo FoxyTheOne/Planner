@@ -249,11 +249,14 @@ private fun BottomTabs(navController: NavHostController, destination: NavDestina
  */
 @Composable
 private fun PlannerNavHost(navController: NavHostController, padding: PaddingValues) {
+    // Открыть цель: и с экрана «Цели», и из окна «Добавить» (новую цель открываем сразу) — с пяти экранов
+    val openGoal: (Long) -> Unit = { id -> navController.navigate(Routes.goal(id)) }
     NavHost(navController, startDestination = Tab.TODAY.route, modifier = Modifier.fillMaxSize()) {
         composable(Tab.TODAY.route) {
             TodayScreen(
                 onOpenSettings = { navController.navigate(Routes.SETTINGS) },
                 onOpenHabits = { navController.navigate(Routes.HABITS) },
+                onOpenGoal = openGoal,
                 contentPadding = padding
             )
         }
@@ -261,6 +264,7 @@ private fun PlannerNavHost(navController: NavHostController, padding: PaddingVal
         composable(Tab.WEEK.route) {
             WeekScreen(
                 onOpenDay = { date -> navController.navigate(Routes.day(date)) },
+                onOpenGoal = openGoal,
                 contentPadding = padding
             )
         }
@@ -275,6 +279,7 @@ private fun PlannerNavHost(navController: NavHostController, padding: PaddingVal
             DayScreen(
                 date = LocalDate.ofEpochDay(epochDay),
                 onBack = navController::popBackStack,
+                onOpenGoal = openGoal,
                 contentPadding = padding,
             )
         }
@@ -285,6 +290,7 @@ private fun PlannerNavHost(navController: NavHostController, padding: PaddingVal
             composable(Routes.LISTS_OVERVIEW) {
                 ListsOverviewScreen(
                     onOpenList = { id -> navController.navigate(Routes.list(id)) },
+                    onOpenGoal = openGoal,
                     contentPadding = padding,
                 )
             }
@@ -294,7 +300,11 @@ private fun PlannerNavHost(navController: NavHostController, padding: PaddingVal
                 Routes.LIST_DETAIL,
                 arguments = listOf(navArgument(Routes.ARG_LIST_ID) { type = NavType.LongType }),
             ) {
-                ListDetailScreen(onBack = navController::popBackStack, contentPadding = padding)
+                ListDetailScreen(
+                    onBack = navController::popBackStack,
+                    onOpenGoal = openGoal,
+                    contentPadding = padding,
+                )
             }
         }
 
@@ -302,7 +312,7 @@ private fun PlannerNavHost(navController: NavHostController, padding: PaddingVal
         navigation(route = Tab.GOALS.route, startDestination = Routes.GOALS_OVERVIEW) {
             composable(Routes.GOALS_OVERVIEW) {
                 GoalsScreen(
-                    onOpenGoal = { id -> navController.navigate(Routes.goal(id)) },
+                    onOpenGoal = openGoal,
                     contentPadding = padding,
                 )
             }

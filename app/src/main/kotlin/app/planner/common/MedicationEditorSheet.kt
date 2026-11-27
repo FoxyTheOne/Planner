@@ -54,6 +54,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import app.planner.R
@@ -70,9 +72,9 @@ import java.time.temporal.ChronoUnit
 
 /**
  * Какое лекарство открыто в редакторе: [id] уже сохранённого или 0 — новое.
- * [name] — название нового, если его уже набрали в окне «Добавить» («Витамин D» → «Лекарство»).
+ * Название нового лекарства, набранное в окне «Добавить», туда передаёт само окно (AddSheet), не этот класс.
  */
-data class MedicationTarget(val id: Long, val name: String = "")
+data class MedicationTarget(val id: Long)
 
 /** Готовые варианты курса в меню: неделя, 10 дней, две недели, месяц. */
 private val COURSE_DAYS = listOf(7, 10, 14, 30)
@@ -109,7 +111,6 @@ fun MedicationEditor(
     key(target) {
         MedicationEditorSheet(
             medication = medication,
-            newName = target.name,
             today = today,
             history = medication?.let { history(it.id) },
             onDismiss = onDismiss,
@@ -124,7 +125,6 @@ fun MedicationEditor(
 /**
  * Шторка «Лекарство»: новое ([medication] = null) или правка существующего.
  *
- * @param newName название нового лекарства (уже набранное в окне «Добавить»).
  * @param history как принимали последние 30 дней — у уже сохранённого лекарства.
  * @param onSave сохранить; шторка закроется сама.
  * @param onPause перерыв с сегодня по until (null — пока не нажмут «Продолжить»), [onResume] — продолжить.
@@ -139,7 +139,6 @@ fun MedicationEditorSheet(
     onDelete: (Medication) -> Unit,
     onPause: (medicationId: Long, until: LocalDate?) -> Unit,
     onResume: (medicationId: Long) -> Unit,
-    newName: String = "",
     history: MedicationHistory? = null,
 ) {
     ModalBottomSheet(
@@ -148,7 +147,6 @@ fun MedicationEditorSheet(
     ) {
         MedicationEditorBody(
             initial = medication,
-            newName = newName,
             today = today,
             history = history,
             onSave = { onSave(it); onDismiss() },
@@ -168,6 +166,8 @@ fun MedicationEditorSheet(
  *
  * @param onDelete / [onPause] / [onResume] — null у нового лекарства: удалять и прерывать ещё нечего.
  * @param autoFocus поставить курсор в название сразу (у нового лекарства в приложении; в превью — нет).
+ * @param newName название нового лекарства, уже набранное в окне «Добавить».
+ * @param onNameChange сообщает набранное название наружу — окну «Добавить», чтобы при смене вкладки оно не потерялось.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -181,10 +181,16 @@ fun MedicationEditorBody(
     onPause: ((until: LocalDate?) -> Unit)? = null,
     onResume: (() -> Unit)? = null,
     autoFocus: Boolean = initial == null,
+    onNameChange: (String) -> Unit = {},
 ) {
     // Всё, что вводят, — в rememberSaveable: переживёт поворот экрана (см. Savers.kt).
     // LocalDate, LocalTime и enum Bundle хранит сам; списку времён нужен TimesSaver
-    var name by rememberSaveable { mutableStateOf(initial?.name ?: newName) }
+    // Название — с положением курсора (TextFieldValue), курсор в конце: в окне «Добавить» его уже могли набрать
+    var nameField by rememberSaveable(stateSaver = TextFieldValue.Saver) {
+        val text = initial?.name ?: newName
+        mutableStateOf(TextFieldValue(text, TextRange(text.length)))
+    }
+    val name = nameField.text
     var dose by rememberSaveable { mutableStateOf(initial?.dose.orEmpty()) }
     var food by rememberSaveable { mutableStateOf(initial?.food) }
     var times by rememberSaveable(stateSaver = TimesSaver) {
@@ -257,8 +263,8 @@ fun MedicationEditorBody(
     ) {
         // --- Что ---
         OutlinedTextField(
-            value = name,
-            onValueChange = { name = it },
+            value = nameField,
+            onValueChange = { nameField = it; onNameChange(it.text) },
             placeholder = { Text(stringResource(R.string.medication_name_hint)) },
             textStyle = MaterialTheme.typography.titleMedium,
             singleLine = true,

@@ -220,11 +220,8 @@ val TimesSaver: Saver<List<LocalTime>, Any> = Saver(
     restore = { saved -> (saved as List<*>).map { it as LocalTime } },
 )
 
-/** Какое лекарство открыто в редакторе (см. [MedicationTarget]): id и название для нового. */
+/** Какое лекарство открыто в редакторе (см. [MedicationTarget]): его id (0 — новое). */
 val MedicationTargetSaver: Saver<MedicationTarget?, Any> = Saver(
-    save = { target -> target?.let { arrayListOf(it.id, it.name) } },
-    restore = { saved ->
-        val v = saved as List<*>
-        MedicationTarget(id = v[0] as Long, name = v[1] as String)
-    },
+    save = { target -> target?.id },
+    restore = { saved -> MedicationTarget(id = saved as Long) },
 )

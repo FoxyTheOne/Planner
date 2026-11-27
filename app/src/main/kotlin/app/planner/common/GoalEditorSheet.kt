@@ -1,4 +1,4 @@
-package app.planner.feature.goals
+package app.planner.common
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -29,12 +29,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import app.planner.R
-import app.planner.common.DateTexts
-import app.planner.common.EditorActionRow
-import app.planner.common.PlannerDatePickerDialog
 import app.planner.core.domain.model.Goal
 import java.time.LocalDate
 
@@ -63,11 +62,26 @@ fun GoalEditorSheet(
     }
 }
 
-/** Содержимое шторки без выезжающей рамки — чтобы его можно было показать в превью. */
+/**
+ * Содержимое шторки без выезжающей рамки — чтобы его можно было показать в превью.
+ *
+ * @param showTitle заголовок «Новая цель». В окне «Добавить» его нет: там уже выбрана вкладка «Цель».
+ * @param onTitleChange сообщает набранное название наружу — окну «Добавить» (не потерять при смене вкладки).
+ */
 @Composable
-fun GoalEditorSheetBody(initial: Goal, today: LocalDate, onSave: (Goal) -> Unit) {
+fun GoalEditorSheetBody(
+    initial: Goal,
+    today: LocalDate,
+    onSave: (Goal) -> Unit,
+    showTitle: Boolean = true,
+    onTitleChange: (String) -> Unit = {},
+) {
     val isNew = initial.id == 0L
-    var title by rememberSaveable { mutableStateOf(initial.title) }
+    // Название — с положением курсора (TextFieldValue), курсор в конце: в окне «Добавить» его уже могли набрать
+    var titleField by rememberSaveable(stateSaver = TextFieldValue.Saver) {
+        mutableStateOf(TextFieldValue(initial.title, TextRange(initial.title.length)))
+    }
+    val title = titleField.text
     var why by rememberSaveable { mutableStateOf(initial.why) }
     var note by rememberSaveable { mutableStateOf(initial.note) }
     var deadline by rememberSaveable { mutableStateOf(initial.deadline) }
@@ -95,13 +109,15 @@ fun GoalEditorSheetBody(initial: Goal, today: LocalDate, onSave: (Goal) -> Unit)
             .imePadding()
             .padding(bottom = 16.dp),
     ) {
-        Text(
-            stringResource(if (isNew) R.string.goal_new else R.string.goal_edit),
-            style = MaterialTheme.typography.titleLarge,
-        )
+        if (showTitle) {
+            Text(
+                stringResource(if (isNew) R.string.goal_new else R.string.goal_edit),
+                style = MaterialTheme.typography.titleLarge,
+            )
+        }
         OutlinedTextField(
-            value = title,
-            onValueChange = { title = it },
+            value = titleField,
+            onValueChange = { titleField = it; onTitleChange(it.text) },
             placeholder = { Text(stringResource(R.string.goal_title_hint)) },
             textStyle = MaterialTheme.typography.titleMedium,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),

@@ -113,7 +113,7 @@ class TaskCommands @Inject constructor(
         if (task != null && task.isDone) toggleDone(task) else completeOccurrence(habit.occurrence)
     }
 
-    /** Создать новую задачу (id = 0) без нового списка — например, из шторки недели. */
+    /** Создать новую задачу (id = 0) без нового списка — например, шаг цели на её экране. */
     suspend fun create(task: Task): Long = tasks.addOrUpdate(task)
 
     /**

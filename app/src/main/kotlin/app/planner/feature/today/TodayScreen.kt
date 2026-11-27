@@ -45,11 +45,10 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.planner.R
-import app.planner.common.AddTaskSheet
+import app.planner.common.AddSheet
 import app.planner.common.DateTexts
 import app.planner.common.DayItem
 import app.planner.common.DayItemRow
-import app.planner.common.EditorResult
 import app.planner.common.EditorTarget
 import app.planner.common.EditorTargetSaver
 import app.planner.common.MedicationEditor
@@ -62,7 +61,6 @@ import app.planner.common.TaskSaver
 import app.planner.common.asTask
 import app.planner.common.doseText
 import app.planner.common.pausedText
-import app.planner.common.slotText
 import app.planner.core.designsystem.component.DashedRule
 import app.planner.core.designsystem.component.HabitPill
 import app.planner.core.designsystem.component.SectionLabel
@@ -92,11 +90,13 @@ import java.time.LocalTime
  * Тап по задаче — открыть редактор, тап по квадратику — отметить выполненной.
  *
  * @param contentPadding отступы от нижней панели навигации и системных полос (приходят из Scaffold).
+ * @param onOpenGoal открыть цель — ту, что только что создали в окне «Добавить».
  */
 @Composable
 fun TodayScreen(
     onOpenSettings: () -> Unit,
     onOpenHabits: () -> Unit,
+    onOpenGoal: (Long) -> Unit,
     contentPadding: PaddingValues,
     viewModel: TodayViewModel = hiltViewModel(),
 ) {
@@ -169,29 +169,20 @@ fun TodayScreen(
             onOpenRule = { rule -> editing = EditorTarget.forRule(rule, state.today) },
         )
     }
-    // Окно «Добавить» — то же, что в «Неделе» и «Списках»: новая задача на сегодня или готовая из списков
+    // Окно «Добавить» — одно на все экраны (AddSheet): здесь заранее выбран сегодняшний день,
+    // а «или взять из списков» ставит готовую задачу на сегодня
     if (adding) {
-        val todaySlot = Slot(state.today)
-        AddTaskSheet(
-            title = slotText(todaySlot, state.today),
-            candidates = state.unscheduled,
+        AddSheet(
+            draft = Task(title = "", date = state.today),
             lists = state.lists,
-            goalTitles = state.goalTitles,
+            today = state.today,
             onDismiss = { adding = false },
-            onPick = { viewModel.schedule(it, todaySlot); adding = false },
-            onCreate = { title ->
-                viewModel.save(EditorResult(Task(title = title, date = state.today))); adding =
-                false
-            },
-            onMore = { title ->
-                adding = false
-                editing = EditorTarget(Task(title = title, date = state.today))
-            },
-            // «Лекарство»: набранное название переходит в редактор лекарства
-            onMedication = { name ->
-                adding = false
-                editingMedication = MedicationTarget(id = 0, name = name)
-            },
+            // На «Сегодня» видны только сегодняшние задачи — остальным будет «Записано на … · Показать»
+            isShown = { it.date == state.today },
+            onOpenGoal = onOpenGoal,
+            candidates = state.unscheduled,
+            goalTitles = state.goalTitles,
+            onPick = { viewModel.schedule(it, Slot(state.today)); adding = false },
         )
     }
     editingMedication?.let { target ->

@@ -32,9 +32,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.planner.R
-import app.planner.common.AddTaskSheet
+import app.planner.common.AddSheet
 import app.planner.common.DateTexts
-import app.planner.common.EditorResult
 import app.planner.common.EditorTarget
 import app.planner.common.EditorTargetSaver
 import app.planner.common.RuleRow
@@ -68,6 +67,7 @@ import app.planner.core.domain.reminder.Reminders
 @Composable
 fun ListDetailScreen(
     onBack: () -> Unit,
+    onOpenGoal: (Long) -> Unit,
     contentPadding: PaddingValues,
     viewModel: ListDetailViewModel = hiltViewModel(),
 ) {
@@ -104,24 +104,17 @@ fun ListDetailScreen(
     )
 
     // Шторки и диалоги рисуются поверх экрана, только когда соответствующая переменная не null
-    // Окно «Добавить» — то же, что на «Сегодня» и в «Неделе». Задача ложится в этот список,
-    // поэтому блока «взять из списков» здесь нет (candidates пустой)
+    // Окно «Добавить» (AddSheet) — то же, что на «Сегодня» и в «Неделе». Заранее выбран этот список,
+    // поэтому блока «взять из списков» здесь нет (candidates не передаём)
     if (adding) {
-        val listId = state.list?.id
-        AddTaskSheet(
-            title = state.list?.let { listName(it) }.orEmpty(),
-            candidates = emptyList(),
+        AddSheet(
+            draft = Task(title = "", listId = state.list?.id),
             lists = state.allLists,
-            goalTitles = emptyMap(),
+            today = state.today,
             onDismiss = { adding = false },
-            onPick = {},
-            onCreate = { title ->
-                viewModel.saveTask(EditorResult(Task(title = title, listId = listId))); adding =
-                false
-            },
-            onMore = { title ->
-                adding = false; editing = EditorTarget(Task(title = title, listId = listId))
-            },
+            // В списке видны все его задачи (и с датой тоже); в другом списке — «Записано в … · Показать»
+            isShown = { it.listId == state.list?.id },
+            onOpenGoal = onOpenGoal,
         )
     }
     editing?.let { target ->

@@ -40,11 +40,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.planner.R
-import app.planner.common.AddTaskSheet
-import app.planner.common.EditorResult
-import app.planner.common.TaskEditorSheet
+import app.planner.common.AddSheet
 import app.planner.common.TaskListSaver
-import app.planner.common.TaskSaver
 import app.planner.common.listName
 import app.planner.core.designsystem.component.DashedRule
 import app.planner.core.designsystem.component.SectionLabel
@@ -68,12 +65,12 @@ import app.planner.core.domain.model.TaskList
 @Composable
 fun ListsOverviewScreen(
     onOpenList: (Long) -> Unit,
+    onOpenGoal: (Long) -> Unit,
     contentPadding: PaddingValues,
     viewModel: ListsOverviewViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var editingList by rememberSaveable(stateSaver = TaskListSaver) { mutableStateOf<TaskList?>(null) }
-    var newTask by rememberSaveable(stateSaver = TaskSaver) { mutableStateOf<Task?>(null) }
     // Открыто ли окно «Добавить» (кнопка «+»)
     var adding by rememberSaveable { mutableStateOf(false) }
 
@@ -92,29 +89,17 @@ fun ListsOverviewScreen(
         onAddTask = { adding = true },
     )
 
-    // Окно «Добавить» — то же, что на других экранах. Отсюда задача ложится в «Без списка»;
-    // другой список можно выбрать в полном редакторе («Заметка, повтор, напоминание…»)
+    // Окно «Добавить» (AddSheet) — то же, что на других экранах. Отсюда задача по умолчанию ложится
+    // в «Без списка»; другой список выбирают прямо в окне, строкой «Список»
     if (adding) {
-        AddTaskSheet(
-            title = stringResource(R.string.add_title_new_task),
-            candidates = emptyList(),
-            lists = state.allLists,
-            goalTitles = emptyMap(),
-            onDismiss = { adding = false },
-            onPick = {},
-            onCreate = { title ->
-                viewModel.saveTask(EditorResult(Task(title = title))); adding = false
-            },
-            onMore = { title -> adding = false; newTask = Task(title = title) },
-        )
-    }
-    newTask?.let { task ->
-        TaskEditorSheet(
-            initial = task,
+        AddSheet(
+            draft = Task(title = ""),
             lists = state.allLists,
             today = state.today,
-            onDismiss = { newTask = null },
-            onSave = { viewModel.saveTask(it); newTask = null },
+            onDismiss = { adding = false },
+            // В оглавлении задач не видно (только списки) — всегда скажем, куда записали, с кнопкой «Показать»
+            isShown = { false },
+            onOpenGoal = onOpenGoal,
         )
     }
     editingList?.let { list ->

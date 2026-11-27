@@ -35,6 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.planner.common.GoalEditorSheet
 import app.planner.R
 import app.planner.common.DateTexts
 import app.planner.common.GoalSaver

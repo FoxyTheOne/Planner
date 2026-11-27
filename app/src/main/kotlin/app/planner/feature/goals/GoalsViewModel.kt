@@ -2,9 +2,9 @@ package app.planner.feature.goals
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.planner.common.GoalCommands
 import app.planner.common.TodayClock
 import app.planner.core.domain.goal.GoalOverview
-import app.planner.core.domain.goal.nextPosition
 import app.planner.core.domain.model.Goal
 import app.planner.core.domain.repository.IGoalRepository
 import app.planner.core.domain.repository.ITaskRepository
@@ -26,7 +26,8 @@ import javax.inject.Inject
  */
 @HiltViewModel
 class GoalsViewModel @Inject constructor(
-    private val goals: IGoalRepository,
+    goals: IGoalRepository,
+    private val goalCommands: GoalCommands,
     tasks: ITaskRepository,
     todayClock: TodayClock,
 ) : ViewModel() {
@@ -62,11 +63,10 @@ class GoalsViewModel @Inject constructor(
     )
 
     /**
-     * Создать цель из шторки. Она встаёт в конец списка (см. nextPosition).
+     * Создать цель из шторки. Она встаёт в конец списка (правило — в GoalCommands, общее с окном «Добавить»).
      * @param onCreated получает id новой цели — экран сразу открывает её, чтобы добавить шаги.
      */
     fun create(goal: Goal, onCreated: (Long) -> Unit) = viewModelScope.launch {
-        val all = state.value.let { it.active + it.achieved }.map { it.goal }
-        onCreated(goals.save(goal.copy(position = nextPosition(all.map { it.position }))))
+        onCreated(goalCommands.create(goal))
     }
 }

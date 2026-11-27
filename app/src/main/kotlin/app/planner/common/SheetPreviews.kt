@@ -143,21 +143,44 @@ private fun PauseSheetPreview() = SheetSurface {
     PauseSheetBody(today = SampleData.today, onPause = {})
 }
 
-/** Окно «Добавить» из недели: завтрашний день, ниже — готовые задачи из списков. */
+/** Окно «Добавить» из недели: вкладка «Задача», завтрашний день, ниже — готовые задачи из списков. */
 @PlannerPreviews
 @Composable
-private fun AddTaskSheetPreview() = SheetSurface {
-    AddTaskSheetBody(
-        title = slotText(Slot(SampleData.today.plusDays(1)), SampleData.today),
+private fun AddSheetPreview() = SheetSurface {
+    AddSheetBody(
+        draft = Task(title = "", date = SampleData.today.plusDays(1)),
+        lists = SampleData.lists,
+        today = SampleData.today,
+        goals = emptyList(),
         candidates = listOf(
             SampleData.readDune,
             SampleData.buyBook,
             SampleData.printPhotos.copy(date = null)
         ),
-        lists = SampleData.lists,
+        goalTitles = emptyMap(),
         onPick = {},
-        onCreate = {},
-        autoFocus = false,
+        onSaveTask = {},
+        onSaveMedication = {},
+        onSaveGoal = {},
+    )
+}
+
+/** То же окно на вкладке «Привычка»: «каждый день» уже выбран, списка нет — привычки живут на своём экране. */
+@PlannerPreviews
+@Composable
+private fun AddSheetHabitPreview() = SheetSurface {
+    AddSheetBody(
+        draft = Task(title = "Читать", date = SampleData.today),
+        lists = SampleData.lists,
+        today = SampleData.today,
+        goals = emptyList(),
+        candidates = emptyList(),
+        goalTitles = emptyMap(),
+        onPick = {},
+        onSaveTask = {},
+        onSaveMedication = {},
+        onSaveGoal = {},
+        initialKind = AddKind.HABIT,
     )
 }
 

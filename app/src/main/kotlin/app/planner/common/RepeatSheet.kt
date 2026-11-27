@@ -59,6 +59,8 @@ private enum class RepeatKind { NONE, DAILY, WEEKDAYS, EVERY_N, AFTER_DONE, YEAR
  *
  * @param today нужен новому циклу: «эта неделя — неделя N».
  * @param simpleOnly только «каждый день», «по дням недели» и «раз в N дней» — для лекарств.
+ * @param withAfterDone показывать ли «после выполнения». Нет — у новой привычки (вкладка «Привычка»
+ *   в окне «Добавить»): привычкой такое повторение не бывает, у него одна задача, а не «таблетка» по дням.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -68,6 +70,7 @@ fun RepeatSheet(
     date: LocalDate = today,
     pauses: List<Pause> = emptyList(),
     simpleOnly: Boolean = false,
+    withAfterDone: Boolean = true,
     onDismiss: () -> Unit,
     onDone: (Repeat?) -> Unit,
 ) {
@@ -81,6 +84,7 @@ fun RepeatSheet(
             date = date,
             pauses = pauses,
             simpleOnly = simpleOnly,
+            withAfterDone = withAfterDone,
             onDone = onDone
         )
     }
@@ -95,6 +99,7 @@ fun RepeatSheetBody(
     date: LocalDate = today,
     pauses: List<Pause> = emptyList(),
     simpleOnly: Boolean = false,
+    withAfterDone: Boolean = true,
     onDone: (Repeat?) -> Unit,
 ) {
     // Вариант и его данные храним по отдельности: переключилась на «каждый день» и обратно —
@@ -200,7 +205,7 @@ fun RepeatSheetBody(
 
         // После выполнения: «−  Через 1 год после выполнения  +» и единица — дни, недели, месяцы, годы.
         // Ниже подсказка, чем это отличается от «раз в N дней»: отсчёт — от дня, когда сделали
-        if (!simpleOnly) KindOption(stringResource(R.string.repeat_after_done), kind == RepeatKind.AFTER_DONE) {
+        if (!simpleOnly && withAfterDone) KindOption(stringResource(R.string.repeat_after_done), kind == RepeatKind.AFTER_DONE) {
             kind = RepeatKind.AFTER_DONE
         }
         if (kind == RepeatKind.AFTER_DONE) {
