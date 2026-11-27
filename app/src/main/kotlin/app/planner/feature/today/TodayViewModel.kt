@@ -72,6 +72,8 @@ private data class RepeatsOfDay(
     val occurrences: List<Occurrence>,
     val tomorrow: List<Occurrence>,
     val habits: List<HabitDay>,
+    /** Вчерашние привычки — для ряда «вчера:» на «Сегодня» сразу после полуночи (см. HabitDay.showsYesterday). */
+    val yesterdayHabits: List<HabitDay>,
     val habitHistory: Map<Long, HabitHistory>,
     val paused: List<RecurrenceRule>,
     /** Все правила по id — чтобы из дня повторения открыть его правило («Изменить все дни»). */
@@ -162,6 +164,7 @@ class TodayViewModel @Inject constructor(
                     occurrences = Recurrence.occurrencesOn(plans, today, instances = done),
                     tomorrow = Recurrence.occurrencesOn(plans, today.plusDays(1), instances = done),
                     habits = HabitDay.on(habits, today, instances = done),
+                    yesterdayHabits = HabitDay.on(habits, today.minusDays(1), instances = done),
                     // associate — список → словарь: каждому правилу (по id) его история
                     habitHistory = habits.associate { it.id to HabitHistory.of(it, done, today) },
                     paused = rules.filter { Recurrence.activePause(it, today) != null },
@@ -314,6 +317,7 @@ class TodayViewModel @Inject constructor(
             paused = repeats.paused,
             rules = repeats.rules,
             habits = repeats.habits,
+            yesterdayHabits = repeats.yesterdayHabits,
             habitHistory = repeats.habitHistory,
         )
     }

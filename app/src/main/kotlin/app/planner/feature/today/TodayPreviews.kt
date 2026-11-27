@@ -75,6 +75,26 @@ private fun TodayPreview() {
     PlannerTheme { TodayContentForPreview(state) }
 }
 
+/** Сразу после полуночи: под сегодняшними привычками — «вчера:», «Вода» за вчера уже отмечена. */
+@PlannerScreenPreviews
+@Composable
+private fun TodayAfterMidnightPreview() {
+    val state = with(SampleData) {
+        val yesterday = today.minusDays(1)
+        TodayUiState(
+            today = today,
+            habits = HabitDay.on(habitRules, today),
+            yesterdayHabits = HabitDay.on(
+                habitRules, yesterday,
+                instances = listOf(
+                    Recurrence.toTask(Recurrence.occurrence(habitRules[0], yesterday)!!, TaskStatus.DONE),
+                ),
+            ),
+        )
+    }
+    PlannerTheme { TodayContentForPreview(state, showYesterday = true) }
+}
+
 /** Пустой день: так экран выглядит у человека, который только поставил приложение. */
 @PlannerScreenPreviews
 @Composable
@@ -83,7 +103,7 @@ private fun TodayEmptyPreview() {
 }
 
 @Composable
-private fun TodayContentForPreview(state: TodayUiState) = TodayContent(
+private fun TodayContentForPreview(state: TodayUiState, showYesterday: Boolean = false) = TodayContent(
     state = state,
     contentPadding = PaddingValues(),
     onOpenSettings = {},
@@ -99,4 +119,5 @@ private fun TodayContentForPreview(state: TodayUiState) = TodayContent(
     onSwipeTomorrow = {},
     onSwipeSchedule = {},
     onAdd = {},
+    showYesterday = showYesterday,
 )

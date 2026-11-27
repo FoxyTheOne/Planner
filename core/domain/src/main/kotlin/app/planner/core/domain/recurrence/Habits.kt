@@ -4,6 +4,7 @@ import app.planner.core.domain.model.RecurrenceRule
 import app.planner.core.domain.model.Task
 import app.planner.core.domain.recurrence.HabitHistory.Companion.DAYS
 import java.time.LocalDate
+import java.time.LocalTime
 
 /*
  * Привычки: что показать «таблеткой» сегодня и мягкая статистика за последние дни.
@@ -45,7 +46,44 @@ data class HabitDay(val occurrence: Occurrence, val task: Task?) {
                         instances.firstOrNull { it.ruleId == rule.id && it.occurrenceDate == date })
                 }
             }
+
+        /** Сколько последних дней привычки видно (и можно отметить) на экране «Привычки». */
+        const val RECENT_DAYS = 7
+
+        /**
+         * До которого часа на «Сегодня» видны ещё и вчерашние привычки. Почитала перед сном в 00:30 —
+         * день в приложении уже сменился, а отметить хочется за вчера. Позже пяти утра «вчера»
+         * уже не мешает: за прошлые дни можно отметить на экране «Привычки» (см. [lastDays]).
+         */
+        val YESTERDAY_UNTIL: LocalTime = LocalTime.of(5, 0)
+
+        /** Показывать ли сейчас ([now]) вчерашние привычки на «Сегодня»: да — с полуночи до [YESTERDAY_UNTIL]. */
+        fun showsYesterday(now: LocalTime): Boolean = now < YESTERDAY_UNTIL
+
+        /**
+         * Привычка [rule] за последние [RECENT_DAYS] дней по [today] включительно, от старого дня к сегодняшнему, —
+         * кружки на экране «Привычки». Отметить можно только день, когда привычка выпадала по правилу
+         * ([RecentDay.habit] не null). Дни до начала, на паузе и не её дни недели — без отметки.
+         *
+         * @param instances задачи дней повторений (отметки) хотя бы за эти дни.
+         */
+        fun lastDays(rule: RecurrenceRule, today: LocalDate, instances: List<Task>): List<RecentDay> =
+            // downTo — счёт назад: 6, 5, … 0 дней до сегодня, то есть от старого дня к новому
+            (RECENT_DAYS - 1 downTo 0).map { back ->
+                val date = today.minusDays(back.toLong())
+                RecentDay(date, on(listOf(rule), date, instances).firstOrNull())
+            }
     }
+}
+
+/**
+ * Один день в ряду последних дней привычки (см. [HabitDay.lastDays]).
+ *
+ * @param habit привычка в этот день — её можно отметить или снять отметку; null — в этот день
+ *   привычки не было (ещё не началась, пауза, не её день недели).
+ */
+data class RecentDay(val date: LocalDate, val habit: HabitDay?) {
+    val isDone: Boolean get() = habit?.isDone == true
 }
 
 /**

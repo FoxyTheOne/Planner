@@ -13,7 +13,9 @@ import app.planner.core.domain.model.Medication
 import app.planner.core.domain.model.RecurrenceRule
 import app.planner.core.domain.model.Task
 import app.planner.core.domain.model.TaskList
+import app.planner.core.domain.recurrence.HabitDay
 import app.planner.core.domain.recurrence.HabitHistory
+import app.planner.core.domain.recurrence.RecentDay
 import app.planner.core.domain.repository.IGoalRepository
 import app.planner.core.domain.repository.IMedicationRepository
 import app.planner.core.domain.repository.IRecurrenceRepository
@@ -31,8 +33,15 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import javax.inject.Inject
 
-/** Одна привычка на экране: само правило и его мягкая статистика за 30 дней. */
-data class HabitItem(val rule: RecurrenceRule, val history: HabitHistory)
+/**
+ * Одна привычка на экране: само правило, его мягкая статистика за 30 дней и последние 7 дней —
+ * кружки, которые можно отметить (забыла отметить вчера — отмечаю здесь).
+ */
+data class HabitItem(
+    val rule: RecurrenceRule,
+    val history: HabitHistory,
+    val recent: List<RecentDay> = emptyList(),
+)
 
 /** Одно лекарство на экране: само лекарство и как его принимали за 30 дней. */
 data class MedicationItem(val medication: Medication, val history: MedicationHistory)
@@ -103,7 +112,7 @@ class HabitsViewModel @Inject constructor(
                     today = today,
                     // Порядок — как у «таблеток» на «Сегодня» (так правила приходят из базы)
                     habits = rules.filter { it.isHabit }
-                        .map { HabitItem(it, HabitHistory.of(it, done, today)) },
+                        .map { HabitItem(it, HabitHistory.of(it, done, today), HabitDay.lastDays(it, today, done)) },
                     medications = medications,
                     lists = lists,
                     goals = goals,
@@ -119,6 +128,9 @@ class HabitsViewModel @Inject constructor(
 
     fun save(result: EditorResult) = viewModelScope.launch { commands.save(result) }
     fun delete(task: Task) = viewModelScope.launch { commands.delete(task) }
+
+    /** Нажали на кружок дня — отметить привычку за тот день или снять отметку (как «таблетку» на «Сегодня»). */
+    fun toggleHabit(habit: HabitDay) = viewModelScope.launch { commands.toggleHabit(habit) }
     fun pauseRule(ruleId: Long, until: LocalDate?) =
         viewModelScope.launch { commands.pauseRule(ruleId, until) }
 

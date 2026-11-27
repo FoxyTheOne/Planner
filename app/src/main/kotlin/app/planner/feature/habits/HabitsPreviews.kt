@@ -6,7 +6,10 @@ import app.planner.core.designsystem.preview.PlannerScreenPreviews
 import app.planner.core.designsystem.theme.PlannerTheme
 import app.planner.core.domain.medication.MedicationHistory
 import app.planner.core.domain.model.Pause
+import app.planner.core.domain.model.TaskStatus
+import app.planner.core.domain.recurrence.HabitDay
 import app.planner.core.domain.recurrence.HabitHistory
+import app.planner.core.domain.recurrence.Recurrence
 import app.planner.preview.SampleData
 
 /*
@@ -33,7 +36,16 @@ private fun HabitsPreview() {
             state = HabitsUiState(
                 today = today,
                 habits = listOf(
-                    HabitItem(water, history),
+                    // Кружки последних дней: вчера отмечено
+                    HabitItem(
+                        water,
+                        history,
+                        HabitDay.lastDays(
+                            water,
+                            today,
+                            listOf(Recurrence.toTask(Recurrence.occurrence(water, today.minusDays(1))!!, TaskStatus.DONE)),
+                        ),
+                    ),
                     HabitItem(exercise.copy(startDate = today.plusDays(1)), empty),
                     HabitItem(
                         reading.copy(
@@ -62,6 +74,7 @@ private fun HabitsPreview() {
             contentPadding = PaddingValues(),
             onBack = {},
             onOpen = {},
+            onToggleHabit = {},
             onAdd = {},
             onReorder = {},
             onOpenMedication = {},

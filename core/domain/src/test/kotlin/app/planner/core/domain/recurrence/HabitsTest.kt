@@ -80,4 +80,41 @@ class HabitsTest {
             history.planned,
         )
     }
+
+    @Test
+    fun `last days go from oldest to today and keep marks`() {
+        val rule = water()
+        val days = HabitDay.lastDays(rule, today, listOf(doneOn(rule, today.minusDays(1))))
+
+        assertEquals(HabitDay.RECENT_DAYS, days.size)
+        assertEquals(today.minusDays(6), days.first().date)
+        assertEquals(today, days.last().date)
+        // Вчера отмечено, и у дня есть отметка — её можно снять
+        assertTrue(days[5].isDone)
+        assertEquals(today.minusDays(1), days[5].habit?.task?.occurrenceDate)
+        assertFalse(days[6].isDone)
+    }
+
+    @Test
+    fun `last days without the habit cannot be marked`() {
+        // Началась позавчера, а вчера была на паузе
+        val rule = water(start = today.minusDays(2)).copy(
+            pauses = listOf(Pause(today.minusDays(1), today.minusDays(1))),
+        )
+        val days = HabitDay.lastDays(rule, today, emptyList())
+
+        // До начала — без привычки; позавчера — есть; вчера — пауза; сегодня — есть
+        assertTrue(days.take(4).all { it.habit == null })
+        assertTrue(days[4].habit != null)
+        assertTrue(days[5].habit == null)
+        assertTrue(days[6].habit != null)
+    }
+
+    @Test
+    fun `yesterday shows only until five in the morning`() {
+        assertTrue(HabitDay.showsYesterday(java.time.LocalTime.of(0, 30)))
+        assertTrue(HabitDay.showsYesterday(java.time.LocalTime.of(4, 59)))
+        assertFalse(HabitDay.showsYesterday(java.time.LocalTime.of(5, 0)))
+        assertFalse(HabitDay.showsYesterday(java.time.LocalTime.of(23, 0)))
+    }
 }

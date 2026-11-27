@@ -42,7 +42,8 @@ import app.planner.R
 import app.planner.common.DateTexts
 import app.planner.common.EditorTarget
 import app.planner.common.EditorTargetSaver
-import app.planner.common.HabitHistoryView
+import app.planner.common.HabitRecentDays
+import app.planner.common.habitHistoryText
 import app.planner.common.MedicationEditor
 import app.planner.common.MedicationRow
 import app.planner.common.MedicationTarget
@@ -57,6 +58,7 @@ import app.planner.core.designsystem.theme.PlannerTheme
 import app.planner.core.domain.model.Medication
 import app.planner.core.domain.model.Repeat
 import app.planner.core.domain.model.Task
+import app.planner.core.domain.recurrence.HabitDay
 import app.planner.core.domain.recurrence.Recurrence
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
@@ -107,6 +109,7 @@ fun HabitsScreen(
                 isHabit = true,
             )
         },
+        onToggleHabit = viewModel::toggleHabit,
         onReorder = viewModel::reorder,
         onOpenMedication = { editingMedication = MedicationTarget(it.id) },
         onAddMedication = { editingMedication = MedicationTarget(id = 0) },
@@ -153,6 +156,7 @@ fun HabitsContent(
     contentPadding: PaddingValues,
     onBack: () -> Unit,
     onOpen: (HabitItem) -> Unit,
+    onToggleHabit: (HabitDay) -> Unit,
     onAdd: () -> Unit,
     onReorder: (ids: List<Long>) -> Unit,
     onOpenMedication: (Medication) -> Unit,
@@ -265,6 +269,7 @@ fun HabitsContent(
                                     item,
                                     state.today,
                                     onClick = { onOpen(item) },
+                                    onToggle = onToggleHabit,
                                     onMoveUp = { commit(moved(index, -1)) },
                                     onMoveDown = { commit(moved(index, +1)) },
                                 )
@@ -344,13 +349,17 @@ fun HabitsContent(
  * и как идёт. «Как идёт» зависит от того, что с ней сейчас:
  * - на паузе — «На паузе до 12 октября» (и значок паузы);
  * - ещё не началась — «С 4 октября»;
- * - идёт — мягкая статистика: «За 30 дней — 18 раз» и полоска квадратиков.
+ * - идёт — мягкая статистика: «За 30 дней — 18 раз».
+ *
+ * Под этим — последние 7 дней кружками (HabitRecentDays): нажала — отмечено за тот день.
+ * Полоска из 30 квадратиков — в редакторе привычки: здесь строк много, и каждая была бы слишком высокой.
  */
 @Composable
 private fun HabitRow(
     item: HabitItem,
     today: LocalDate,
     onClick: () -> Unit,
+    onToggle: (HabitDay) -> Unit,
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
 ) {
@@ -378,7 +387,11 @@ private fun HabitRow(
                 stringResource(R.string.repeat_starting, DateTexts.dayMonth(rule.startDate)),
             )
 
-            else -> HabitHistoryView(item.history, Modifier.padding(top = 8.dp))
+            else -> StatusText(habitHistoryText(item.history))
+        }
+        // Кружки — если за эти 7 дней привычка вообще бывала (у той, что начнётся позже, их нет)
+        if (item.recent.any { it.habit != null }) {
+            HabitRecentDays(item.recent, today, onToggle, Modifier.padding(top = 8.dp))
         }
     }
 }

@@ -33,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -75,7 +76,10 @@ import app.planner.core.domain.model.Task
 import app.planner.core.domain.recurrence.HabitDay
 import app.planner.core.domain.recurrence.Occurrence
 import app.planner.core.domain.recurrence.Recurrence
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.time.Duration
+import java.time.LocalTime
 
 /**
  * Экран «Сегодня» — главный экран приложения.
@@ -111,6 +115,16 @@ fun TodayScreen(
     // LaunchedEffect срабатывает, когда меняется ключ: стало пусто — закрыли
     val nothingOverdue = state.overdueCount == 0
     LaunchedEffect(nothingOverdue) { if (nothingOverdue) showOverdue = false }
+    // С полуночи до пяти утра под привычками — ещё и вчерашние (HabitDay.showsYesterday).
+    // produceState — значение, которое меняет корутина: сразу смотрим на часы, а если сейчас ночь —
+    // ждём до пяти (delay) и прячем ряд. Ключ — день: в полночь блок запускается заново, и ряд появляется
+    val showYesterday by produceState(HabitDay.showsYesterday(LocalTime.now()), state.today) {
+        value = HabitDay.showsYesterday(LocalTime.now())
+        if (value) {
+            delay(Duration.between(LocalTime.now(), HabitDay.YESTERDAY_UNTIL).toMillis())
+            value = false
+        }
+    }
     // Какое лекарство открыто в редакторе (id; 0 — новое); null — закрыт
     var editingMedication by rememberSaveable(stateSaver = MedicationTargetSaver) {
         mutableStateOf<MedicationTarget?>(null)
@@ -134,6 +148,7 @@ fun TodayScreen(
         // Шторка «Запланировать» работает с задачей; день повторения отдаём ей черновиком
         onSwipeSchedule = { item -> scheduling = item.asTask() },
         onAdd = { adding = true },
+        showYesterday = showYesterday,
     )
 
     editing?.let { target ->
@@ -235,6 +250,9 @@ fun TodayScreen(
  * Здесь нет ViewModel и шторок — только разметка. Поэтому этот экран можно показать
  * в превью Android Studio на выдуманных данных (см. `TodayPreviews.kt`), не запуская приложение.
  * Такое разделение называется «поднятие состояния» (state hoisting).
+ *
+ * @param showYesterday показать ряд «вчера:» со вчерашними привычками. Решает TodayScreen по часам
+ *   (с полуночи до пяти утра), а здесь только рисуется — так превью может показать и ночной вид.
  */
 @Composable
 fun TodayContent(
@@ -253,6 +271,7 @@ fun TodayContent(
     onSwipeTomorrow: (DayItem) -> Unit,
     onSwipeSchedule: (DayItem) -> Unit,
     onAdd: () -> Unit,
+    showYesterday: Boolean = false,
 ) {
     Box(
         Modifier
@@ -281,6 +300,12 @@ fun TodayContent(
                         onOpen = onEditRule,
                         onOpenAll = onOpenHabits,
                     )
+                }
+            }
+            // Сразу после полуночи — ещё и вчерашние привычки: «вчера: Читать». Отметила — отмечено за вчера
+            if (showYesterday && state.yesterdayHabits.isNotEmpty()) {
+                item(key = "yesterday") {
+                    YesterdayHabits(state.yesterdayHabits, onToggle = onToggleHabit, onOpen = onEditRule)
                 }
             }
 
@@ -421,6 +446,41 @@ private fun HabitPills(
         TextButton(onClick = onOpenAll) {
             Text(stringResource(if (withMedications) R.string.habits_and_medications else R.string.habits_all))
             Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null)
+        }
+    }
+}
+
+/**
+ * «вчера: [Читать] [✓ Вода]» — вчерашние привычки, сразу после полуночи (до пяти утра).
+ * Те же «таблетки», что и сегодняшние: нажатие отмечает привычку за вчера, долгое — открывает её.
+ * Отмеченные тоже видны (закрашенными) — так видно, что отметка встала, а не пропала куда-то.
+ */
+@Composable
+private fun YesterdayHabits(
+    habits: List<HabitDay>,
+    onToggle: (HabitDay) -> Unit,
+    onOpen: (RecurrenceRule) -> Unit,
+) {
+    val openLabel = stringResource(R.string.habit_open)
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.padding(top = 8.dp),
+    ) {
+        Text(
+            stringResource(R.string.habits_yesterday),
+            color = PlannerTheme.paper.inkMuted,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        habits.forEach { habit ->
+            HabitPill(
+                title = habit.rule.title,
+                done = habit.isDone,
+                onClick = { onToggle(habit) },
+                onLongClick = { onOpen(habit.rule) },
+                onLongClickLabel = openLabel,
+            )
         }
     }
 }
