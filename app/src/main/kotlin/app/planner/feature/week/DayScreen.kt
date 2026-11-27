@@ -111,7 +111,8 @@ fun DayScreen(
             lists = state.lists,
             today = state.today,
             onDismiss = { editing = null },
-            onSave = viewModel::save,
+            // На экране дня видно только этот день — задача на другой день получит «Записано на … · Показать»
+            onSave = { viewModel.save(it, listOf(date)) },
             onDelete = viewModel::delete,
             onPause = viewModel::pauseRule,
             onResume = viewModel::resumeRule,

@@ -86,7 +86,10 @@ class ListDetailViewModel @Inject constructor(
     fun schedule(task: Task, slot: Slot, reminder: Reminder? = task.reminder) =
         viewModelScope.launch { commands.schedule(task, slot, reminder) }
 
-    fun saveTask(result: EditorResult) = viewModelScope.launch { commands.save(result) }
+    /** Сохранить из редактора. Здесь видны все открытые задачи этого списка; в другом списке — TaskCommands скажет, в каком. */
+    fun saveTask(result: EditorResult) = viewModelScope.launch {
+        commands.save(result) { it.listId == listId || (it.listId == null && state.value.list?.isInbox == true) }
+    }
     fun pauseRule(ruleId: Long, until: LocalDate?) =
         viewModelScope.launch { commands.pauseRule(ruleId, until) }
 

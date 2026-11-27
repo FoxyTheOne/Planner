@@ -260,7 +260,10 @@ class TodayViewModel @Inject constructor(
     fun delete(task: Task) = viewModelScope.launch { commands.delete(task) }
 
     /** Сохранить то, что ввели в редакторе (задачу или повторение), — см. TaskCommands.save. */
-    fun save(result: EditorResult) = viewModelScope.launch { commands.save(result) }
+    /** Сохранить из редактора. Задача не на сегодня — её тут не видно, и TaskCommands скажет, куда она записалась. */
+    fun save(result: EditorResult) = viewModelScope.launch {
+        commands.save(result) { it.date == state.value.today }
+    }
 
     fun allOverdueToToday() = viewModelScope.launch {
         val today = state.value.today

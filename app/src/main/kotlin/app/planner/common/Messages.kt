@@ -6,6 +6,7 @@ import androidx.annotation.StringRes
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
+import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -61,13 +62,32 @@ fun UiText.resolve(resources: Resources): String = when (this) {
 }
 
 /**
+ * Куда ведёт кнопка «Показать» в сообщении: на какой экран перейти.
+ * Сообщение только описывает место, а переходит каркас приложения (PlannerApp) — ViewModel и
+ * TaskCommands про навигацию ничего не знают.
+ */
+sealed interface UiLink {
+    /** Экран одного дня. */
+    data class Day(val date: LocalDate) : UiLink
+
+    /** Экран одного списка (в том числе «Без списка»). */
+    data class InList(val listId: Long) : UiLink
+}
+
+/**
  * Одно сообщение для Snackbar.
  *
  * @param undo как отменить действие. Если есть — в Snackbar будет кнопка «Отменить».
  *   Это функция, которую можно передать, сохранить и вызвать потом. `suspend` — потому что
  *   отмена пишет в базу и должна выполняться в корутине.
+ * @param show куда перейти по кнопке «Показать» — например, «Записано на вт, 3 ноября · Показать».
+ *   Кнопка в Snackbar одна, поэтому если есть [undo], «Показать» не будет.
  */
-data class UiMessage(val text: UiText, val undo: (suspend () -> Unit)? = null)
+data class UiMessage(
+    val text: UiText,
+    val undo: (suspend () -> Unit)? = null,
+    val show: UiLink? = null,
+)
 
 /**
  * Общая «почта» для сообщений: любой экран кладёт сюда сообщение, а каркас приложения

@@ -33,6 +33,7 @@
     <string name="action_done">Done</string>
     <string name="action_ok">OK</string>
     <string name="action_undo">Undo</string>
+    <string name="action_show">Show</string>
     <string name="action_pick_date">Pick a date</string>
     <string name="action_to_list">Back to list</string>
 
@@ -59,6 +60,8 @@
     <string name="action_not_now">Not now</string>
 
     <!-- Сообщения -->
+    <string name="msg_saved_on">Saved for %1$s</string>
+    <string name="msg_saved_in_list">Saved to “%1$s”</string>
     <string name="msg_scheduled">Planned for %s</string>
     <string name="msg_scheduled_at">Planned for %1$s, %2$s</string>
     <string name="msg_moved_tomorrow">Moved to tomorrow</string>

@@ -30,6 +30,7 @@
     <string name="action_done">Готово</string>
     <string name="action_ok">ОК</string>
     <string name="action_undo">Отменить</string>
+    <string name="action_show">Показать</string>
     <string name="action_pick_date">Выбрать дату</string>
     <string name="action_to_list">В список</string>
 
@@ -57,6 +58,8 @@
     <string name="overdue_all_back">Всё в списки</string>
     <string name="action_not_now">Не сейчас</string>
 
+    <string name="msg_saved_on">Записано на %1$s</string>
+    <string name="msg_saved_in_list">Записано в «%1$s»</string>
     <string name="msg_scheduled">Запланировано: %s</string>
     <string name="msg_scheduled_at">Запланировано: %1$s, %2$s</string>
     <string name="msg_moved_tomorrow">Перенесено на завтра</string>

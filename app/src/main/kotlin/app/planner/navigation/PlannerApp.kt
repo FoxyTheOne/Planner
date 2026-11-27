@@ -35,6 +35,7 @@ import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import app.planner.R
+import app.planner.common.UiLink
 import app.planner.common.UiMessage
 import app.planner.common.resolve
 import app.planner.core.designsystem.theme.PlannerTheme
@@ -77,6 +78,7 @@ import java.time.LocalDate
  *
  * @param messages сообщения для Snackbar («Перенесено на завтра · Отменить») со всех экранов.
  * @param onUndo что сделать, когда в Snackbar нажали «Отменить».
+ * Кнопка «Показать» (UiMessage.show) переходит прямо здесь: navController есть только у каркаса.
  * @param reminderQuestions вопросы «задачу перенесли — что с напоминанием?»; [onReminderAnswer] — ответ на них.
  */
 @Composable
@@ -94,7 +96,18 @@ fun PlannerApp(
     // Состояние Snackbar: какое сообщение сейчас показано. SnackbarHost (ниже) рисует его,
     // а SnackbarMessages кладёт в него новые сообщения
     val snackbar = remember { SnackbarHostState() }
-    SnackbarMessages(messages = messages, snackbar = snackbar, onUndo = onUndo)
+    SnackbarMessages(
+        messages = messages,
+        snackbar = snackbar,
+        onUndo = onUndo,
+        // «Показать» — открыть место, куда записали задачу: её день или её список
+        onShow = { link ->
+            when (link) {
+                is UiLink.Day -> navController.navigate(Routes.day(link.date))
+                is UiLink.InList -> navController.navigate(Routes.list(link.listId))
+            }
+        },
+    )
     // Окно «задачу перенесли — что с напоминанием?» — тоже одно на всё приложение
     ReminderQuestionDialog(questions = reminderQuestions, onAnswer = onReminderAnswer)
     // Окно «Точное время» — один раз, после первого напоминания (см. MainViewModel.showExactAlarmOffer)
@@ -137,12 +150,14 @@ private fun SnackbarMessages(
     messages: SharedFlow<UiMessage>,
     snackbar: SnackbarHostState,
     onUndo: (suspend () -> Unit) -> Unit,
+    onShow: (UiLink) -> Unit,
 ) {
     // Строки берём заранее: внутри LaunchedEffect функции вроде stringResource вызывать нельзя
     // LocalResources, а не LocalContext.current.resources: если сменится язык или тема,
     // Compose узнает об этом и возьмёт строки заново
     val resources = LocalResources.current
     val undoLabel = stringResource(R.string.action_undo)
+    val showLabel = stringResource(R.string.action_show)
 
     // LaunchedEffect запускает корутину, когда эта функция впервые появляется на экране,
     // и отменяет её, когда функция исчезает. Unit — «запустить один раз и не перезапускать».
@@ -162,13 +177,20 @@ private fun SnackbarMessages(
             launch {
                 val result = snackbar.showSnackbar(
                     message = message.text.resolve(resources),
-                    // Кнопка «Отменить» — только если у сообщения есть что отменять
-                    actionLabel = if (message.undo != null) undoLabel else null,
+                    // Кнопка одна: «Отменить», если есть что отменять, иначе «Показать», если есть куда вести
+                    actionLabel = when {
+                        message.undo != null -> undoLabel
+                        message.show != null -> showLabel
+                        else -> null
+                    },
                     duration = SnackbarDuration.Short,
                 )
-                // 3. ActionPerformed — нажали «Отменить». Тогда выполняем отмену.
+                // 3. ActionPerformed — нажали кнопку. «Отменить» — выполняем отмену.
                 //    message.undo?.let(onUndo) — «если undo не null, передай его в onUndo».
-                if (result == SnackbarResult.ActionPerformed) message.undo?.let(onUndo)
+                //    ?: — «а если null, то…»: отменять нечего — значит, нажали «Показать»
+                if (result == SnackbarResult.ActionPerformed) {
+                    message.undo?.let(onUndo) ?: message.show?.let(onShow)
+                }
             }
         }
     }

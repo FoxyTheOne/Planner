@@ -117,5 +117,6 @@ class ListsOverviewViewModel @Inject constructor(
 
     fun deleteList(list: TaskList) = viewModelScope.launch { listRepository.delete(list) }
 
-    fun saveTask(result: EditorResult) = viewModelScope.launch { commands.save(result) }
+    /** Сохранить из редактора. В оглавлении задач не видно (только списки) — всегда говорим, куда записали. */
+    fun saveTask(result: EditorResult) = viewModelScope.launch { commands.save(result) { false } }
 }

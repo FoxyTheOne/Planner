@@ -12,6 +12,7 @@ import app.planner.core.domain.recurrence.Occurrence
 import app.planner.core.domain.recurrence.Recurrence
 import app.planner.core.domain.reminder.Reminders
 import app.planner.core.domain.repository.IRecurrenceRepository
+import app.planner.core.domain.repository.ITaskListRepository
 import app.planner.core.domain.repository.ITaskRepository
 import app.planner.core.domain.usecase.CreateListUseCase
 import app.planner.reminders.ReminderQuestion
@@ -41,6 +42,7 @@ import javax.inject.Singleton
 @Singleton
 class TaskCommands @Inject constructor(
     private val tasks: ITaskRepository,
+    private val lists: ITaskListRepository,
     private val rules: IRecurrenceRepository,
     private val createList: CreateListUseCase,
     private val messages: MessageBus,
@@ -128,8 +130,13 @@ class TaskCommands @Inject constructor(
      * «Черновик правила» — задача с id = 0 и ruleId (см. Recurrence.draftFromRule): в базе такой
      * задачи нет, это правило, открытое в редакторе. Отмеченный день повторения — другое: у него
      * есть и id, и ruleId, и правится он как обычная задача.
+     *
+     * @param isShown видна ли задача на экране, откуда сохраняли: «Сегодня» видит только сегодняшние,
+     *   список — только свои. Не видна (записали из «Сегодня» на 3 ноября) — показываем
+     *   «Записано на вт, 3 ноября · Показать», иначе непонятно, сохранилось ли (см. [announceIfHidden]).
+     *   Видна — молчим: и так видно. Экраны, где видно всё (цель, привычки), его не передают.
      */
-    suspend fun save(result: EditorResult): Long? {
+    suspend fun save(result: EditorResult, isShown: (Task) -> Boolean = { true }): Long? {
         // Разложить объект на переменные: дальше код читается так же, как с отдельными параметрами
         val (task, newListName, repeat, isHabit, habitGoalId) = result
         // Правило «какой цвет и где встаёт новый список» — в CreateListUseCase (domain)
@@ -183,12 +190,9 @@ class TaskCommands @Inject constructor(
 
             ruleDraftId != null -> {
                 rules.getRule(ruleDraftId)?.let { removeRule(it) }
-                tasks.addOrUpdate(
-                    saved.copy(
-                        ruleId = null,
-                        date = saved.date ?: todayClock.today()
-                    )
-                )
+                val plain = saved.copy(ruleId = null, date = saved.date ?: todayClock.today())
+                tasks.addOrUpdate(plain)
+                announceIfHidden(plain, isShown)
             }
 
             // Нетронутый день повторения (ещё не задача в базе), ответили «Все дни», а день оставили
@@ -203,6 +207,7 @@ class TaskCommands @Inject constructor(
                 before?.let { askAboutReminder(it, saved) }
                 // Правили один день повторения и ответили «Все дни» — то же и в правило
                 if (result.applyToAllDays) applyDayToRule(saved)
+                announceIfHidden(saved, isShown)
             }
         }
         return listId
@@ -355,6 +360,45 @@ class TaskCommands @Inject constructor(
         val rule = rules.getRule(ruleId) ?: return
         rules.save(Recurrence.resume(rule, todayClock.today()))
         messages.post(UiMessage(UiText.Res(R.string.msg_resumed), undo = { rules.save(rule) }))
+    }
+
+    /**
+     * Задачу сохранили, а на экране, откуда сохраняли, её не видно ([isShown] = false), — сказать, куда она
+     * записалась, и дать кнопку «Показать»:
+     * - с датой — «Записано на вт, 3 ноября» → экран того дня;
+     * - без даты — «Записано в «Дом»» → экран списка (без списка — «Без списка»).
+     *
+     * Видна — молчим: правило одно и простое — «вижу задачу — сообщения нет, не вижу — есть».
+     * Поэтому, когда записываешь много дел на сегодня подряд, сообщения не мешают.
+     */
+    private suspend fun announceIfHidden(task: Task, isShown: (Task) -> Boolean) {
+        if (isShown(task)) return
+        val date = task.date
+        if (date != null) {
+            messages.post(
+                UiMessage(UiText.Res(R.string.msg_saved_on, listOf(dayText(date))), show = UiLink.Day(date)),
+            )
+            return
+        }
+        // Шаг цели без даты возвращается в свою цель, а не в список — про него молчим
+        if (task.isGoalStep) return
+        // Без списка задача попадает в системный «Без списка» (inbox) — его и показываем
+        val all = lists.observeLists().first()
+        val list = all.firstOrNull { it.id == task.listId } ?: all.firstOrNull { it.isInbox } ?: return
+        val name = if (list.isInbox) UiText.Res(R.string.list_inbox) else UiText.Raw(list.name)
+        messages.post(
+            UiMessage(UiText.Res(R.string.msg_saved_in_list, listOf(name)), show = UiLink.InList(list.id)),
+        )
+    }
+
+    /** День для сообщений: «сегодня», «завтра» или «вт, 3 ноября» (тут важна и дата: день может быть далеко). */
+    private fun dayText(date: LocalDate): UiText {
+        val today = todayClock.today()
+        return when (date) {
+            today -> UiText.Res(R.string.day_today_lower)
+            today.plusDays(1) -> UiText.Res(R.string.day_tomorrow_lower)
+            else -> UiText.Raw(DateTexts.weekdayDayMonth(date))
+        }
     }
 
     /** «Запланировано: завтра» или «Запланировано: Пт 25, 10:30». */

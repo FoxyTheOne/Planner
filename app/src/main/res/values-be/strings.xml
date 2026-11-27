@@ -31,6 +31,7 @@
     <string name="action_done">Гатова</string>
     <string name="action_ok">ОК</string>
     <string name="action_undo">Адмяніць</string>
+    <string name="action_show">Паказаць</string>
     <string name="action_pick_date">Выбраць дату</string>
     <string name="action_to_list">У спіс</string>
 
@@ -58,6 +59,8 @@
     <string name="overdue_all_back">Усё ў спісы</string>
     <string name="action_not_now">Не зараз</string>
 
+    <string name="msg_saved_on">Запісана на %1$s</string>
+    <string name="msg_saved_in_list">Запісана ў «%1$s»</string>
     <string name="msg_scheduled">Запланавана: %s</string>
     <string name="msg_scheduled_at">Запланавана: %1$s, %2$s</string>
     <string name="msg_moved_tomorrow">Перанесена на заўтра</string>
