@@ -23,6 +23,9 @@ interface IGoalRepository {
     /** Сохранить новую (id = 0) или изменённую цель. Возвращает её id. */
     suspend fun save(goal: Goal): Long
 
+    /** Новый порядок целей — как их расставили перетаскиванием (id по порядку). */
+    suspend fun reorderGoals(ids: List<Long>)
+
     /** Удалить цель. Её этапы удаляются вместе с ней; что делать с шагами — решает вызывающий. */
     suspend fun delete(goal: Goal)
 
@@ -34,6 +37,9 @@ interface IGoalRepository {
 
     /** Сохранить новый (id = 0) или изменённый этап. Возвращает его id. */
     suspend fun saveStage(stage: GoalStage): Long
+
+    /** Новый порядок этапов одной цели (id по порядку) — кнопки «Выше» и «Ниже» в окне этапа. */
+    suspend fun reorderStages(ids: List<Long>)
 
     /** Удалить этап. Его шаги остаются в цели, просто без этапа. */
     suspend fun deleteStage(stage: GoalStage)

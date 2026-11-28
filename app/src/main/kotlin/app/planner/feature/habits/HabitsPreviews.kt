@@ -77,6 +77,7 @@ private fun HabitsPreview() {
             onToggleHabit = {},
             onAdd = {},
             onReorder = {},
+            onReorderMedications = {},
             onOpenMedication = {},
             onAddMedication = {},
         )

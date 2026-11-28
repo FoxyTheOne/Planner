@@ -1,5 +1,6 @@
 package app.planner.core.data.repository
 
+import androidx.room.withTransaction
 import app.planner.core.data.db.PlannerDatabase
 import app.planner.core.data.db.toDomain
 import app.planner.core.data.db.toEntity
@@ -17,7 +18,7 @@ import javax.inject.Singleton
  */
 @Singleton
 class RoomGoalRepository @Inject constructor(
-    db: PlannerDatabase,
+    private val db: PlannerDatabase,
 ) : IGoalRepository {
 
     private val goalDao = db.goalDao()
@@ -43,6 +44,16 @@ class RoomGoalRepository @Inject constructor(
 
     override fun observeAllStages(): Flow<List<GoalStage>> =
         goalDao.observeAllStages().map { rows -> rows.map { it.toDomain() } }
+
+    /** Новый порядок целей: каждой — её номер в [ids]. В одной транзакции — «всё или ничего». */
+    override suspend fun reorderGoals(ids: List<Long>) = db.withTransaction {
+        ids.forEachIndexed { index, id -> goalDao.setGoalPosition(id, index) }
+    }
+
+    /** Новый порядок этапов одной цели — так же, одной транзакцией. */
+    override suspend fun reorderStages(ids: List<Long>) = db.withTransaction {
+        ids.forEachIndexed { index, id -> goalDao.setStagePosition(id, index) }
+    }
 
     override suspend fun saveStage(stage: GoalStage): Long {
         val rowId = goalDao.upsertStage(stage.toEntity())

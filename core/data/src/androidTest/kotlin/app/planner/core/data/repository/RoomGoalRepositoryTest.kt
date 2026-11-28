@@ -56,4 +56,20 @@ class RoomGoalRepositoryTest {
         assertEquals(2, tasks.observeGoalSteps().first().size)
         assertEquals(listOf("Демонтаж"), goals.observeStages(repair).first().map { it.title })
     }
+
+    @Test
+    fun reorderSetsNewOrderOfGoalsAndStages() = runBlocking {
+        val repair = goals.save(Goal(title = "Ремонт", position = 0))
+        val spanish = goals.save(Goal(title = "Испанский", position = 1))
+        val run = goals.save(Goal(title = "Бег", position = 2))
+        val demolition = goals.saveStage(GoalStage(goalId = repair, title = "Демонтаж", position = 0))
+        val walls = goals.saveStage(GoalStage(goalId = repair, title = "Стены", position = 1))
+
+        // Перетащили «Бег» наверх; этап «Стены» подняли выше «Демонтажа»
+        goals.reorderGoals(listOf(run, repair, spanish))
+        goals.reorderStages(listOf(walls, demolition))
+
+        assertEquals(listOf("Бег", "Ремонт", "Испанский"), goals.observeGoals().first().map { it.title })
+        assertEquals(listOf("Стены", "Демонтаж"), goals.observeStages(repair).first().map { it.title })
+    }
 }

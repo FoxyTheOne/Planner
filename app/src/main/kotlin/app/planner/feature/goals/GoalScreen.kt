@@ -22,6 +22,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.ArrowDownward
+import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
@@ -238,6 +240,10 @@ fun GoalScreen(
             onDismiss = { editingStageId = null },
             onSave = { viewModel.renameStage(stage.copy(title = it)); editingStageId = null },
             onDelete = { viewModel.deleteStage(stage); editingStageId = null },
+            // «Выше» / «Ниже» — только если есть куда: у первого этапа нет «Выше», у последнего — «Ниже».
+            // Окно остаётся открытым: можно сдвинуть на несколько мест подряд
+            onMoveUp = if (state.stages.first().id != stage.id) ({ viewModel.moveStage(stage, -1) }) else null,
+            onMoveDown = if (state.stages.last().id != stage.id) ({ viewModel.moveStage(stage, +1) }) else null,
         )
     }
 }
@@ -700,6 +706,8 @@ private fun StageHeaderRow(stage: GoalStage, onClick: () -> Unit) {
  * Окно этапа: одно поле с названием.
  * - Новый этап ([initial] пустой, [onDelete] = null) — «Новый этап» и кнопка «Добавить».
  * - Существующий — «Этап», «Сохранить» и «Удалить этап». Шаги удалённого этапа остаются в цели.
+ * - [onMoveUp] / [onMoveDown] — сдвинуть этап выше или ниже (null — некуда). Перетаскивать сам этап
+ *   нельзя: на экране цели уже перетаскивают шаги между этапами, и было бы непонятно, что тащишь.
  */
 @Composable
 private fun StageDialog(
@@ -707,6 +715,8 @@ private fun StageDialog(
     onSave: (String) -> Unit,
     initial: String = "",
     onDelete: (() -> Unit)? = null,
+    onMoveUp: (() -> Unit)? = null,
+    onMoveDown: (() -> Unit)? = null,
 ) {
     val isNew = onDelete == null
     var title by rememberSaveable { mutableStateOf(initial) }
@@ -732,6 +742,19 @@ private fun StageDialog(
                     }),
                     modifier = Modifier.focusRequester(focus),
                 )
+                // Порядок этапов: «Выше» / «Ниже». Кнопка, которой некуда двигать, неактивна
+                if (onMoveUp != null || onMoveDown != null) {
+                    Row(Modifier.padding(top = 8.dp)) {
+                        TextButton(onClick = { onMoveUp?.invoke() }, enabled = onMoveUp != null) {
+                            Icon(Icons.Outlined.ArrowUpward, null)
+                            Text(stringResource(R.string.action_move_up), modifier = Modifier.padding(start = 6.dp))
+                        }
+                        TextButton(onClick = { onMoveDown?.invoke() }, enabled = onMoveDown != null) {
+                            Icon(Icons.Outlined.ArrowDownward, null)
+                            Text(stringResource(R.string.action_move_down), modifier = Modifier.padding(start = 6.dp))
+                        }
+                    }
+                }
                 if (onDelete != null) {
                     TextButton(onClick = onDelete, modifier = Modifier.padding(top = 8.dp)) {
                         Icon(Icons.Outlined.Delete, null)

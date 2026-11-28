@@ -26,7 +26,7 @@ import javax.inject.Inject
  */
 @HiltViewModel
 class GoalsViewModel @Inject constructor(
-    goals: IGoalRepository,
+    private val goals: IGoalRepository,
     private val goalCommands: GoalCommands,
     tasks: ITaskRepository,
     todayClock: TodayClock,
@@ -69,4 +69,7 @@ class GoalsViewModel @Inject constructor(
     fun create(goal: Goal, onCreated: (Long) -> Unit) = viewModelScope.launch {
         onCreated(goalCommands.create(goal))
     }
+
+    /** Новый порядок целей в работе — как их расставили перетаскиванием. */
+    fun reorder(ids: List<Long>) = viewModelScope.launch { goals.reorderGoals(ids) }
 }

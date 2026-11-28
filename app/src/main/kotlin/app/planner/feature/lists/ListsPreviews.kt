@@ -84,7 +84,7 @@ private fun OverviewForPreview(state: ListsOverviewUiState) = ListsOverviewConte
     contentPadding = PaddingValues(),
     onQueryChange = {},
     onOpenList = {},
-    onEditList = {},
+    onReorder = {},
     onNewList = {},
     onAddTask = {},
 )

@@ -1,10 +1,8 @@
 package app.planner.feature.lists
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -14,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -40,6 +39,9 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.planner.R
+import app.planner.common.DragItem
+import app.planner.common.rememberDragGroup
+import app.planner.common.rememberDragState
 import app.planner.common.AddSheet
 import app.planner.common.TaskListSaver
 import app.planner.common.listName
@@ -84,7 +86,7 @@ fun ListsOverviewScreen(
         contentPadding = contentPadding,
         onQueryChange = viewModel::setQuery,
         onOpenList = onOpenList,
-        onEditList = { editingList = it },
+        onReorder = viewModel::reorderLists,
         onNewList = { editingList = TaskList(name = "", color = nextListColor(state.allLists)) },
         onAddTask = { adding = true },
     )
@@ -121,24 +123,30 @@ fun ListsOverviewScreen(
  * Рисующая часть оглавления: только разметка, без ViewModel и диалогов.
  * Её показывает превью в Android Studio (см. `ListsPreviews.kt`).
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ListsOverviewContent(
     state: ListsOverviewUiState,
     contentPadding: PaddingValues,
     onQueryChange: (String) -> Unit,
     onOpenList: (Long) -> Unit,
-    onEditList: (TaskList) -> Unit,
+    onReorder: (ids: List<Long>) -> Unit,
     onNewList: () -> Unit,
     onAddTask: () -> Unit,
 ) {
     val paper = PlannerTheme.paper
+    // Перетаскивание списков (DragOrder.kt): все, кроме «Без списка». Новый порядок — в базу, когда отпустили
+    val listState = rememberLazyListState()
+    val listGroup = rememberDragGroup(state.rows.filterNot { it.list.isInbox }, key = { it.list.id }) { order ->
+        onReorder(order.map { it.list.id })
+    }
+    val reorderState = rememberDragState(listState, listGroup)
     Box(
         Modifier
             .fillMaxSize()
             .padding(contentPadding)
     ) {
         LazyColumn(
+            state = listState,
             contentPadding = PaddingValues(
                 start = 20.dp,
                 end = 20.dp,
@@ -171,14 +179,17 @@ fun ListsOverviewContent(
             }
 
             if (state.query.isBlank()) {
-                // --- Обычный вид: оглавление ---
-                items(state.rows, key = { it.list.id }) { row ->
-                    ListRowItem(
-                        row = row,
-                        onClick = { onOpenList(row.list.id) },
-                        // Долгое нажатие — быстрый путь к переименованию, основной — карандаш внутри списка
-                        onLongClick = { if (!row.list.isInbox) onEditList(row.list) },
-                    )
+                // --- Обычный вид: оглавление. Списки можно переставить: подержать и тащить (DragOrder.kt).
+                // «Без списка» — всегда внизу и не перетаскивается: это не тема, а «всё остальное» ---
+                items(listGroup.items, key = { it.list.id }) { row ->
+                    DragItem(reorderState, listGroup, row) {
+                        ListRowItem(row = row, onClick = { onOpenList(row.list.id) })
+                    }
+                }
+                state.rows.firstOrNull { it.list.isInbox }?.let { inbox ->
+                    item(key = inbox.list.id) {
+                        ListRowItem(row = inbox, onClick = { onOpenList(inbox.list.id) })
+                    }
                 }
                 item {
                     Row(
@@ -215,10 +226,7 @@ fun ListsOverviewContent(
                 if (state.foundLists.isNotEmpty()) {
                     item { SectionLabel(stringResource(R.string.nav_lists)) }
                     items(state.foundLists, key = { "l${it.list.id}" }) { row ->
-                        ListRowItem(
-                            row = row,
-                            onClick = { onOpenList(row.list.id) },
-                            onLongClick = {})
+                        ListRowItem(row = row, onClick = { onOpenList(row.list.id) })
                     }
                 }
                 if (state.foundTasks.isNotEmpty()) {
@@ -250,16 +258,15 @@ fun ListsOverviewContent(
 }
 
 /** Строка оглавления: цветная точка, название, справа — сколько открытых задач. */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ListRowItem(row: ListRow, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun ListRowItem(row: ListRow, onClick: () -> Unit) {
     val paper = PlannerTheme.paper
     Column {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
-                .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                .clickable(onClick = onClick)
                 .padding(vertical = 14.dp),
         ) {
             ListDot(if (row.list.isInbox) null else paper.label(row.list.color))

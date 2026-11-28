@@ -37,7 +37,7 @@ private fun GoalsPreview() {
             loaded = true,
         )
     }
-    PlannerTheme { GoalsContent(state, PaddingValues(), onOpenGoal = {}, onNewGoal = {}) }
+    PlannerTheme { GoalsContent(state, PaddingValues(), onOpenGoal = {}, onNewGoal = {}, onReorder = {}) }
 }
 
 /** Целей ещё нет — так экран видит человек в первый раз. */
@@ -49,7 +49,8 @@ private fun GoalsEmptyPreview() {
             GoalsUiState(SampleData.today, loaded = true),
             PaddingValues(),
             onOpenGoal = {},
-            onNewGoal = {})
+            onNewGoal = {},
+            onReorder = {})
     }
 }
 

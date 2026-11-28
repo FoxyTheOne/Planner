@@ -149,4 +149,7 @@ class HabitsViewModel @Inject constructor(
         viewModelScope.launch { medicationCommands.pause(id, until) }
 
     fun resumeMedication(id: Long) = viewModelScope.launch { medicationCommands.resume(id) }
+
+    /** Новый порядок лекарств — как их расставили перетаскиванием. */
+    fun reorderMedications(ids: List<Long>) = viewModelScope.launch { medicationCommands.reorder(ids) }
 }

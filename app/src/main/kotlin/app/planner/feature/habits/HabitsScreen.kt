@@ -1,6 +1,5 @@
 package app.planner.feature.habits
 
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -9,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -18,27 +16,23 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.planner.R
+import app.planner.common.DragItem
+import app.planner.common.rememberDragGroup
+import app.planner.common.rememberDragState
 import app.planner.common.DateTexts
 import app.planner.common.EditorTarget
 import app.planner.common.EditorTargetSaver
@@ -60,8 +54,6 @@ import app.planner.core.domain.model.Repeat
 import app.planner.core.domain.model.Task
 import app.planner.core.domain.recurrence.HabitDay
 import app.planner.core.domain.recurrence.Recurrence
-import sh.calvin.reorderable.ReorderableItem
-import sh.calvin.reorderable.rememberReorderableLazyListState
 import java.time.LocalDate
 
 /**
@@ -111,6 +103,7 @@ fun HabitsScreen(
         },
         onToggleHabit = viewModel::toggleHabit,
         onReorder = viewModel::reorder,
+        onReorderMedications = viewModel::reorderMedications,
         onOpenMedication = { editingMedication = MedicationTarget(it.id) },
         onAddMedication = { editingMedication = MedicationTarget(id = 0) },
     )
@@ -159,40 +152,23 @@ fun HabitsContent(
     onToggleHabit: (HabitDay) -> Unit,
     onAdd: () -> Unit,
     onReorder: (ids: List<Long>) -> Unit,
+    onReorderMedications: (ids: List<Long>) -> Unit,
     onOpenMedication: (Medication) -> Unit,
     onAddMedication: () -> Unit,
 ) {
     val paper = PlannerTheme.paper
 
-    // ПЕРЕТАСКИВАНИЕ (библиотека Reorderable, как у шагов цели).
-    // Пока привычку тащат, порядок меняется только здесь, в памяти экрана; в базу он записывается
-    // один раз — когда привычку отпустили (onReorder). remember(state.habits): пришли новые данные
-    // из базы (добавили привычку, переименовали) — порядок берётся заново из них
-    var habits by remember(state.habits) { mutableStateOf(state.habits) }
+    // ПЕРЕТАСКИВАНИЕ (DragOrder.kt): две группы в одном списке — привычки и лекарства. Привычку
+    // переставляют среди привычек, лекарство — среди лекарств. Порядок привычек — это и порядок
+    // «таблеток» на «Сегодня»; порядок лекарств — их порядок здесь и в редакторах.
+    // Закончившиеся курсы внизу не перетаскиваются: их порядок неважен
     val lazyListState = rememberLazyListState()
-    // Лёгкая вибрация: «взяли», «сдвинулась на строку», «отпустили»
-    val haptic = LocalHapticFeedback.current
-    val reorderState = rememberReorderableLazyListState(lazyListState) { from, to ->
-        // from / to — элементы LazyColumn; их key — id правил. На подсказку (key — строка) не встаём
-        val fromIndex = habits.indexOfFirst { it.rule.id == from.key }
-        val toIndex = habits.indexOfFirst { it.rule.id == to.key }
-        if (fromIndex >= 0 && toIndex >= 0) {
-            habits = habits.toMutableList().apply { add(toIndex, removeAt(fromIndex)) }
-            haptic.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
-        }
+    val habitGroup = rememberDragGroup(state.habits, key = { it.rule.id }) { order -> onReorder(order.map { it.rule.id }) }
+    val medicationGroup = rememberDragGroup(state.activeMedications, key = { "med_${it.medication.id}" }) { order ->
+        onReorderMedications(order.map { it.medication.id })
     }
-
-    fun commit(newOrder: List<HabitItem>) {
-        habits = newOrder
-        onReorder(newOrder.map { it.rule.id })
-    }
-
-    /** Сдвинуть привычку на одно место (для TalkBack: «Выше» / «Ниже»). */
-    fun moved(index: Int, by: Int): List<HabitItem> {
-        val target = index + by
-        if (target !in habits.indices) return habits
-        return habits.toMutableList().apply { add(target, removeAt(index)) }
-    }
+    val reorderState = rememberDragState(lazyListState, habitGroup, medicationGroup)
+    val habits = habitGroup.items
 
     Box(
         Modifier
@@ -245,42 +221,16 @@ fun HabitsContent(
                         )
                     }
                 }
-                itemsIndexed(habits, key = { _, item -> item.rule.id }) { index, item ->
-                    ReorderableItem(reorderState, key = item.rule.id) { isDragging ->
-                        // Взятая привычка чуть приподнимается: тень и бумажный фон под ней
-                        val elevation by animateDpAsState(if (isDragging) 6.dp else 0.dp)
-                        Surface(shadowElevation = elevation, color = paper.paper) {
-                            Column(
-                                // longPressDraggableHandle — тащить после долгого нажатия в любом месте
-                                // строки. Обычный тап по-прежнему открывает привычку
-                                Modifier.longPressDraggableHandle(
-                                    onDragStarted = {
-                                        haptic.performHapticFeedback(
-                                            HapticFeedbackType.LongPress
-                                        )
-                                    },
-                                    onDragStopped = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.GestureEnd)
-                                        commit(habits)
-                                    },
-                                ),
-                            ) {
-                                HabitRow(
-                                    item,
-                                    state.today,
-                                    onClick = { onOpen(item) },
-                                    onToggle = onToggleHabit,
-                                    onMoveUp = { commit(moved(index, -1)) },
-                                    onMoveDown = { commit(moved(index, +1)) },
-                                )
-                                DashedRule()
-                            }
-                        }
+                items(habits, key = { it.rule.id }) { item ->
+                    // Подержать и тащить — в любом месте строки; обычный тап по-прежнему открывает привычку
+                    DragItem(reorderState, habitGroup, item) {
+                        HabitRow(item, state.today, onClick = { onOpen(item) }, onToggle = onToggleHabit)
+                        DashedRule()
                     }
                 }
 
-                // --- Лекарства: второй раздел. Ключи — строки «med_…», чтобы не совпасть с id привычек
-                // (по ним работает перетаскивание: лекарства в нём не участвуют) ---
+                // --- Лекарства: второй раздел. Ключи — строки «med_…», чтобы не совпасть с id привычек:
+                // по ключам перетаскивание понимает, из какой группы строка ---
                 item(key = "meds_label") {
                     SectionLabel(
                         stringResource(R.string.medications_section),
@@ -296,13 +246,15 @@ fun HabitsContent(
                         )
                     }
                 }
-                items(state.activeMedications, key = { "med_${it.medication.id}" }) { item ->
-                    MedicationRow(
-                        item.medication,
-                        item.history,
-                        state.today,
-                        onClick = { onOpenMedication(item.medication) })
-                    DashedRule()
+                items(medicationGroup.items, key = { "med_${it.medication.id}" }) { item ->
+                    DragItem(reorderState, medicationGroup, item) {
+                        MedicationRow(
+                            item.medication,
+                            item.history,
+                            state.today,
+                            onClick = { onOpenMedication(item.medication) })
+                        DashedRule()
+                    }
                 }
                 // «+ Лекарство» — под списком лекарств, как продолжение раздела
                 item(key = "meds_add") {
@@ -360,26 +312,14 @@ private fun HabitRow(
     today: LocalDate,
     onClick: () -> Unit,
     onToggle: (HabitDay) -> Unit,
-    onMoveUp: () -> Unit,
-    onMoveDown: () -> Unit,
 ) {
     val rule = item.rule
     val pause = Recurrence.activePause(rule, today)
-    val upLabel = stringResource(R.string.action_move_up)
-    val downLabel = stringResource(R.string.action_move_down)
     RuleRow(
         rule = rule,
         today = today,
         subtitle = ruleScheduleText(rule),
         onClick = onClick,
-        // Для TalkBack — «Выше» и «Ниже» в меню действий: тащить пальцем, не видя экрана, неудобно.
-        // true — «выполнено»: так TalkBack понимает, что нажатие сработало
-        modifier = Modifier.semantics {
-            customActions = listOf(
-                CustomAccessibilityAction(upLabel) { onMoveUp(); true },
-                CustomAccessibilityAction(downLabel) { onMoveDown(); true },
-            )
-        },
     ) {
         when {
             pause != null -> StatusText(pausedText(pause))

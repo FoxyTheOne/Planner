@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -35,6 +36,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.planner.common.DragItem
+import app.planner.common.rememberDragGroup
+import app.planner.common.rememberDragState
 import app.planner.common.GoalEditorSheet
 import app.planner.R
 import app.planner.common.DateTexts
@@ -69,6 +73,7 @@ fun GoalsScreen(
         contentPadding = contentPadding,
         onOpenGoal = { onOpenGoal(it.id) },
         onNewGoal = { creating = Goal(title = "") },
+        onReorder = viewModel::reorder,
     )
 
     creating?.let { goal ->
@@ -88,10 +93,16 @@ fun GoalsContent(
     contentPadding: PaddingValues,
     onOpenGoal: (Goal) -> Unit,
     onNewGoal: () -> Unit,
+    onReorder: (ids: List<Long>) -> Unit,
 ) {
     // Архив по умолчанию свёрнут: достигнутое приятно иногда посмотреть, но оно не должно
     // отодвигать вниз то, над чем человек работает сейчас
     var showAchieved by rememberSaveable { mutableStateOf(false) }
+    // Цели в работе можно переставить: подержать карточку и тащить (DragOrder.kt). Достигнутые — нет:
+    // это архив, порядок там неважен
+    val listState = rememberLazyListState()
+    val goalGroup = rememberDragGroup(state.active, key = { it.goal.id }) { order -> onReorder(order.map { it.goal.id }) }
+    val reorderState = rememberDragState(listState, goalGroup)
 
     Box(
         Modifier
@@ -99,6 +110,7 @@ fun GoalsContent(
             .padding(contentPadding)
     ) {
         LazyColumn(
+            state = listState,
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -124,8 +136,10 @@ fun GoalsContent(
                 }
             }
 
-            items(state.active, key = { it.goal.id }) { overview ->
-                GoalCard(overview, state.today, onClick = { onOpenGoal(overview.goal) })
+            items(goalGroup.items, key = { it.goal.id }) { overview ->
+                DragItem(reorderState, goalGroup, overview, shape = RoundedCornerShape(12.dp)) {
+                    GoalCard(overview, state.today, onClick = { onOpenGoal(overview.goal) })
+                }
             }
 
             if (state.achieved.isNotEmpty()) {

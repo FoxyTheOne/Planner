@@ -212,6 +212,16 @@ class GoalViewModel @Inject constructor(
 
     fun renameStage(stage: GoalStage) = viewModelScope.launch { goals.saveStage(stage) }
 
+    /** Сдвинуть этап на [by] мест (−1 — выше, +1 — ниже) — кнопки в окне этапа. Порядок этапов задаёт и «следующий шаг». */
+    fun moveStage(stage: GoalStage, by: Int) = viewModelScope.launch {
+        val ids = state.value.stages.map { it.id }.toMutableList()
+        val index = ids.indexOf(stage.id)
+        val target = index + by
+        if (index < 0 || target !in ids.indices) return@launch
+        ids.add(target, ids.removeAt(index))
+        goals.reorderStages(ids)
+    }
+
     /**
      * Удалить этап. Его шаги не пропадают: база сама уберёт им этап (SET_NULL), и они станут
      * шагами без этапа. «Отменить» возвращает этап с тем же id и снова кладёт в него его шаги.

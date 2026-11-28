@@ -75,4 +75,7 @@ class MedicationCommands @Inject constructor(
                 undo = { medications.save(medication) }),
         )
     }
+
+    /** Новый порядок лекарств — как их расставили перетаскиванием на экране «Привычки и лекарства». */
+    suspend fun reorder(ids: List<Long>) = medications.reorder(ids)
 }

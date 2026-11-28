@@ -147,6 +147,10 @@ interface TaskListDao {
     @Query("SELECT * FROM task_lists ORDER BY isInbox, position, id")
     fun observeAll(): Flow<List<TaskListEntity>>
 
+    /** Место списка в ряду — после перетаскивания на экране «Списки» (см. RoomTaskListRepository.reorder). */
+    @Query("UPDATE task_lists SET position = :position WHERE id = :id")
+    suspend fun setPosition(id: Long, position: Int)
+
     @Query("SELECT id FROM task_lists WHERE isInbox = 1 LIMIT 1")
     suspend fun inboxId(): Long?
 
@@ -220,6 +224,14 @@ interface GoalDao {
 
     @Upsert
     suspend fun upsertGoal(goal: GoalEntity): Long
+
+    /** Место цели в ряду — после перетаскивания на экране «Цели». */
+    @Query("UPDATE goals SET position = :position WHERE id = :id")
+    suspend fun setGoalPosition(id: Long, position: Int)
+
+    /** Место этапа в цели — кнопки «Выше» и «Ниже» в окне этапа. */
+    @Query("UPDATE goal_stages SET position = :position WHERE id = :id")
+    suspend fun setStagePosition(id: Long, position: Int)
 
     @Query("DELETE FROM goals WHERE id = :id")
     suspend fun deleteGoal(id: Long)

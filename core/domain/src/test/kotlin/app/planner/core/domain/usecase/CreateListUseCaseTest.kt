@@ -27,6 +27,7 @@ class CreateListUseCaseTest {
             return id
         }
         override suspend fun delete(list: TaskList) {}
+        override suspend fun reorder(ids: List<Long>) {}
         override suspend fun inboxId(): Long = 1
     }
 

@@ -15,6 +15,9 @@ interface ITaskListRepository {
     /** Удалить список; его задачи переедут во «Входящие». Сами «Входящие» не удаляются. */
     suspend fun delete(list: TaskList)
 
+    /** Новый порядок списков — как их расставили перетаскиванием (id по порядку). */
+    suspend fun reorder(ids: List<Long>)
+
     /** id системного списка «Входящие» (создаётся при первом обращении). */
     suspend fun inboxId(): Long
 }
