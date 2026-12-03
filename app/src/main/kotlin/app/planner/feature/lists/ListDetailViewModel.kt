@@ -91,21 +91,28 @@ class ListDetailViewModel @Inject constructor(
     /** Новый порядок задач без даты — как их расставили перетаскиванием. */
     fun reorder(ids: List<Long>) = viewModelScope.launch { tasks.setListOrder(ids) }
 
-    /** Сохранить из редактора. Здесь видны все открытые задачи этого списка; в другом списке — TaskCommands скажет, в каком. */
-    fun saveTask(result: EditorResult) = viewModelScope.launch {
-        commands.save(result) { it.listId == listId || (it.listId == null && state.value.list?.isInbox == true) }
-    }
+    /**
+     * Видна ли задача на этом экране: здесь видны все открытые задачи этого списка (и с датой — они ниже).
+     * Задача без списка ляжет в «Без списка» (см. RoomTaskRepository.addOrUpdate) — она видна, если открыт он.
+     * Одно правило и для редактора, и для окна «Добавить» — чтобы они не разошлись.
+     */
+    fun isShownHere(task: Task): Boolean =
+        task.listId == listId || (task.listId == null && state.value.list?.isInbox == true)
+
+    /** Сохранить из редактора. Задача в другом списке — TaskCommands скажет, в каком (см. [isShownHere]). */
+    fun saveTask(result: EditorResult) = viewModelScope.launch { commands.save(result, ::isShownHere) }
+
     fun pauseRule(ruleId: Long, until: LocalDate?) =
         viewModelScope.launch { commands.pauseRule(ruleId, until) }
 
     fun resumeRule(ruleId: Long) = viewModelScope.launch { commands.resumeRule(ruleId) }
     fun saveList(list: TaskList) = viewModelScope.launch { listRepository.upsert(list) }
 
-    /** Удалить этот список. Задачи остаются «Без списка»; последний открытый список забываем. */
     /** Можно ли дать списку такое название (для подсказки в окне списка). [exceptId] — сам переименовываемый список. */
     fun checkListName(name: String, exceptId: Long): ListNameProblem? =
         state.value.allLists.nameProblem(name, inboxNames.all, exceptId)
 
+    /** Удалить этот список. Задачи остаются «Без списка»; последний открытый список забываем. */
     fun deleteList(list: TaskList) = viewModelScope.launch {
         listRepository.delete(list)
         settingsRepository.update { if (it.lastListId == list.id) it.copy(lastListId = null) else it }

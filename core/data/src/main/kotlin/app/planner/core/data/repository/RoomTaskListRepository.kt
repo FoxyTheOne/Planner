@@ -57,16 +57,16 @@ class RoomTaskListRepository @Inject constructor(
      * спросят inboxId одновременно (при первом запуске так и бывает), без транзакции оба
      * могли бы не найти список и создать два. Транзакция выполняет их по очереди.
      */
+    override suspend fun inboxId(): Long = db.withTransaction {
+        taskListDao.inboxId() ?: taskListDao.upsert(TaskList(name = "", isInbox = true).toEntity())
+    }
+
     /**
      * Новый порядок списков: каждому — его номер в [ids]. В одной транзакции — «всё или ничего»:
      * порядок не останется наполовину старым, если что-то пойдёт не так.
-     * «Входящие» сюда не передают: они всегда в конце (см. запрос в TaskListDao).
+     * «Без списка» сюда не передают: он всегда в конце (см. запрос в TaskListDao).
      */
     override suspend fun reorder(ids: List<Long>) = db.withTransaction {
         ids.forEachIndexed { index, id -> taskListDao.setPosition(id, index) }
-    }
-
-    override suspend fun inboxId(): Long = db.withTransaction {
-        taskListDao.inboxId() ?: taskListDao.upsert(TaskList(name = "", isInbox = true).toEntity())
     }
 }

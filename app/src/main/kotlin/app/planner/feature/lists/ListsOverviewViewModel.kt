@@ -2,8 +2,6 @@ package app.planner.feature.lists
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import app.planner.common.EditorResult
-import app.planner.common.TaskCommands
 import app.planner.common.TodayClock
 import app.planner.core.domain.list.IInboxNames
 import app.planner.core.domain.list.ListNameProblem
@@ -45,7 +43,6 @@ class ListsOverviewViewModel @Inject constructor(
     private val listRepository: ITaskListRepository,
     private val inboxNames: IInboxNames,
     private val settingsRepository: ISettingsRepository,
-    private val commands: TaskCommands,
     private val createList: CreateListUseCase,
     private val launchMemory: ListsLaunchMemory,
     todayClock: TodayClock,
@@ -103,11 +100,11 @@ class ListsOverviewViewModel @Inject constructor(
         return lastId.takeIf { id -> listRepository.observeLists().first().any { it.id == id } }
     }
 
-    // Новый список (id = 0) создаёт CreateListUseCase — он знает, куда его поставить;
-    // существующий (переименовали, сменили цвет) просто сохраняем
     /** Новый порядок списков — как их расставили перетаскиванием. */
     fun reorderLists(ids: List<Long>) = viewModelScope.launch { listRepository.reorder(ids) }
 
+    // Новый список (id = 0) создаёт CreateListUseCase — он знает, куда его поставить;
+    // существующий (переименовали, сменили цвет) просто сохраняем
     fun saveList(list: TaskList, onSaved: (Long) -> Unit = {}) = viewModelScope.launch {
         val id =
             if (list.id == 0L) createList(list.name, list.color) else listRepository.upsert(list)
@@ -119,7 +116,4 @@ class ListsOverviewViewModel @Inject constructor(
         state.value.allLists.nameProblem(name, inboxNames.all, exceptId)
 
     fun deleteList(list: TaskList) = viewModelScope.launch { listRepository.delete(list) }
-
-    /** Сохранить из редактора. В оглавлении задач не видно (только списки) — всегда говорим, куда записали. */
-    fun saveTask(result: EditorResult) = viewModelScope.launch { commands.save(result) { false } }
 }

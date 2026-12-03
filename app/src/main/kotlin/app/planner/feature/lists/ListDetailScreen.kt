@@ -118,7 +118,7 @@ fun ListDetailScreen(
             today = state.today,
             onDismiss = { adding = false },
             // В списке видны все его задачи (и с датой тоже); в другом списке — «Записано в … · Показать»
-            isShown = { it.listId == state.list?.id },
+            isShown = viewModel::isShownHere,
             onOpenGoal = onOpenGoal,
         )
     }

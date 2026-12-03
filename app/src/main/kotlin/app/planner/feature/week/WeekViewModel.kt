@@ -122,10 +122,9 @@ class WeekViewModel @Inject constructor(
     fun delete(task: Task) = viewModelScope.launch { commands.delete(task) }
     fun schedule(task: Task, slot: Slot) = viewModelScope.launch { commands.schedule(task, slot) }
 
-    /** Сохранить то, что ввели в редакторе (задачу или повторение), — см. TaskCommands.save. */
     /**
-     * Сохранить из редактора. [shownDays] — какие дни видно на экране: у «Недели» — все семь,
-     * у экрана дня — один (DayScreen передаёт свой). Задача на другой день — TaskCommands скажет, куда она записалась.
+     * Сохранить то, что ввели в редакторе (задачу или повторение), — см. TaskCommands.save.
+     * [shownDays] — какие дни видно на экране: у «Недели» — все семь, у экрана дня — один (DayScreen передаёт свой). Задача на другой день — TaskCommands скажет, куда она записалась.
      */
     fun save(result: EditorResult, shownDays: Collection<LocalDate> = state.value.days) = viewModelScope.launch {
         commands.save(result) { it.date in shownDays }

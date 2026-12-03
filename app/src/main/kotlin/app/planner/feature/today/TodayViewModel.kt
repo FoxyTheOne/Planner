@@ -45,6 +45,37 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import javax.inject.Inject
 
+/** Лекарства дня: приёмы на сегодня, все лекарства и история каждого (по id). */
+private data class MedicationsOfDay(
+    val doses: List<Dose>,
+    val medications: List<Medication>,
+    val history: Map<Long, MedicationHistory>,
+)
+
+/**
+ * Повторения для «Сегодня»: ещё не отмеченные дни сегодня и завтра (завтрашние — для превью
+ * «Завтра: …»), привычки на сегодня и правила, которые сейчас на паузе.
+ *
+ * @param habitHistory статистика каждой привычки по id правила — и тех, что сегодня на паузе.
+ */
+private data class RepeatsOfDay(
+    val occurrences: List<Occurrence>,
+    val tomorrow: List<Occurrence>,
+    val habits: List<HabitDay>,
+    /** Вчерашние привычки — для ряда «вчера:» на «Сегодня» сразу после полуночи (см. HabitDay.showsYesterday). */
+    val yesterdayHabits: List<HabitDay>,
+    val habitHistory: Map<Long, HabitHistory>,
+    val paused: List<RecurrenceRule>,
+    /** Все правила по id — чтобы из дня повторения открыть его правило («Всё повторение»). */
+    val rules: Map<Long, RecurrenceRule>,
+) {
+    /**
+     * id правил-привычек: их отмеченные дни приходят вместе с задачами, и по этим id
+     * мы убираем их из разделов (они уже показаны «таблетками»). Ключи словаря — это и есть все привычки.
+     */
+    val habitIds: Set<Long> get() = habitHistory.keys
+}
+
 /**
  * ViewModel экрана «Сегодня»: собирает данные для экрана и выполняет действия пользователя.
  *
@@ -55,37 +86,6 @@ import javax.inject.Inject
  * Действия (отметить, перенести, удалить) запускаются в `viewModelScope` — корутинах,
  * которые автоматически отменяются, когда экран закрыт навсегда.
  */
-/**
- * Повторения для «Сегодня»: ещё не отмеченные дни сегодня и завтра (завтрашние — для превью
- * «Завтра: …»), привычки на сегодня и правила, которые сейчас на паузе.
- *
- * @param habitHistory статистика каждой привычки по id правила — и тех, что сегодня на паузе.
- */
-/** Лекарства дня: приёмы на сегодня, все лекарства и история каждого (по id). */
-private data class MedicationsOfDay(
-    val doses: List<Dose>,
-    val medications: List<Medication>,
-    val history: Map<Long, MedicationHistory>,
-)
-
-private data class RepeatsOfDay(
-    val occurrences: List<Occurrence>,
-    val tomorrow: List<Occurrence>,
-    val habits: List<HabitDay>,
-    /** Вчерашние привычки — для ряда «вчера:» на «Сегодня» сразу после полуночи (см. HabitDay.showsYesterday). */
-    val yesterdayHabits: List<HabitDay>,
-    val habitHistory: Map<Long, HabitHistory>,
-    val paused: List<RecurrenceRule>,
-    /** Все правила по id — чтобы из дня повторения открыть его правило («Изменить все дни»). */
-    val rules: Map<Long, RecurrenceRule>,
-) {
-    /**
-     * id правил-привычек: их отмеченные дни приходят вместе с задачами, и по этим id
-     * мы убираем их из разделов (они уже показаны «таблетками»). Ключи словаря — это и есть все привычки.
-     */
-    val habitIds: Set<Long> get() = habitHistory.keys
-}
-
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class TodayViewModel @Inject constructor(
@@ -262,8 +262,10 @@ class TodayViewModel @Inject constructor(
     fun completeOverdue(task: Task) = viewModelScope.launch { commands.completeOverdue(task) }
     fun delete(task: Task) = viewModelScope.launch { commands.delete(task) }
 
-    /** Сохранить то, что ввели в редакторе (задачу или повторение), — см. TaskCommands.save. */
-    /** Сохранить из редактора. Задача не на сегодня — её тут не видно, и TaskCommands скажет, куда она записалась. */
+    /**
+     * Сохранить то, что ввели в редакторе (задачу или повторение), — см. TaskCommands.save.
+     * Задача не на сегодня — её тут не видно, и TaskCommands скажет, куда она записалась.
+     */
     fun save(result: EditorResult) = viewModelScope.launch {
         commands.save(result) { it.date == state.value.today }
     }
