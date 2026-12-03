@@ -82,6 +82,12 @@ interface ITaskRepository {
     suspend fun saveAll(tasks: List<Task>)
     suspend fun setDone(id: Long, done: Boolean)
 
+    /** Новый порядок задач без даты в списке (id по порядку) — перетаскивание на экране списка. */
+    suspend fun setListOrder(ids: List<Long>)
+
+    /** Новый порядок дел без времени в дне (id по порядку) — перетаскивание на «Сегодня» и в дне. */
+    suspend fun setDayOrder(ids: List<Long>)
+
     /** Поставить задачу в план: день, часть дня или время. */
     suspend fun schedule(id: Long, slot: Slot)
 

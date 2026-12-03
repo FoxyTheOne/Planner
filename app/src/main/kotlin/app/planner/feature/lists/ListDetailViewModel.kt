@@ -16,6 +16,7 @@ import app.planner.core.domain.model.TaskList
 import app.planner.core.domain.repository.IRecurrenceRepository
 import app.planner.core.domain.repository.ISettingsRepository
 import app.planner.core.domain.repository.ITaskListRepository
+import app.planner.core.domain.order.TaskOrder
 import app.planner.core.domain.repository.ITaskRepository
 import app.planner.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -39,7 +40,7 @@ import javax.inject.Inject
 @HiltViewModel
 class ListDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
-    tasks: ITaskRepository,
+    private val tasks: ITaskRepository,
     recurrenceRepository: IRecurrenceRepository,
     private val listRepository: ITaskListRepository,
     private val inboxNames: IInboxNames,
@@ -64,7 +65,8 @@ class ListDetailViewModel @Inject constructor(
         ListDetailUiState(
             today = today,
             list = list,
-            tasks = listTasks,
+            // Порядок — по правилу TaskOrder.inList: без даты — как расставили, потом с датой — по дате
+            tasks = listTasks.sortedWith(TaskOrder.inList),
             // Повторения этого списка. Правило «без списка» хранит пустой список (null), а обычная
             // задача — id списка «Без списка»; поэтому в «Без списке» показываем и правила с null.
             // Привычек здесь нет: у них свой экран «Привычки», иначе списки разрастались бы
@@ -85,6 +87,9 @@ class ListDetailViewModel @Inject constructor(
     fun delete(task: Task) = viewModelScope.launch { commands.delete(task) }
     fun schedule(task: Task, slot: Slot, reminder: Reminder? = task.reminder) =
         viewModelScope.launch { commands.schedule(task, slot, reminder) }
+
+    /** Новый порядок задач без даты — как их расставили перетаскиванием. */
+    fun reorder(ids: List<Long>) = viewModelScope.launch { tasks.setListOrder(ids) }
 
     /** Сохранить из редактора. Здесь видны все открытые задачи этого списка; в другом списке — TaskCommands скажет, в каком. */
     fun saveTask(result: EditorResult) = viewModelScope.launch {

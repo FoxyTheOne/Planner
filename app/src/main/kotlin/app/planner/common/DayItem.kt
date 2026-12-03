@@ -10,6 +10,7 @@ import app.planner.core.domain.model.PartOfDay
 import app.planner.core.domain.model.Task
 import app.planner.core.domain.model.TaskList
 import app.planner.core.domain.model.TaskStatus
+import app.planner.core.domain.order.TaskOrder
 import app.planner.core.domain.recurrence.Occurrence
 import app.planner.core.domain.recurrence.Recurrence
 import app.planner.core.domain.reminder.Reminders
@@ -43,6 +44,12 @@ sealed interface DayItem {
     /** Сделанное опускается вниз раздела. */
     val isDone: Boolean
 
+    /**
+     * Место среди дел без времени, если их расставляли перетаскиванием (см. TaskOrder.dayRank).
+     * У дня повторения, который ещё не стал задачей, места нет — он после расставленных дел.
+     */
+    val dayRank: Int
+
     /** Часть дня без точного времени («утро», «день», «вечер»); null — в любое время. */
     val partOfDay: PartOfDay?
 
@@ -51,6 +58,7 @@ sealed interface DayItem {
         override val time get() = task.time
         override val isDone get() = task.isDone
         override val partOfDay get() = task.partOfDay
+        override val dayRank get() = TaskOrder.dayRank(task)
     }
 
     /** День повторения, ещё не отмеченный: строится по правилу, в базе его нет. */
@@ -58,6 +66,7 @@ sealed interface DayItem {
         override val key get() = "rule_${occurrence.rule.id}"
         override val time get() = occurrence.rule.time
         override val partOfDay get() = occurrence.rule.partOfDay
+        override val dayRank get() = Int.MAX_VALUE
 
         // Строка по правилу всегда «не сделано»: отмеченный день становится задачей (TaskItem)
         override val isDone get() = false
@@ -75,12 +84,13 @@ fun DayItem.asTask(): Task = when (this) {
 }
 
 /**
- * Задачи и дни повторений одного дня — в одну кучу, по времени (без времени — в конце).
+ * Задачи и дни повторений одного дня — в одну кучу, по времени (без времени — в конце);
+ * дела без времени — как их расставили (dayRank), нерасставленные и дни повторений — после них.
  * sortedBy «устойчивый»: у кого время одинаковое, остаются в том порядке, в каком пришли из базы.
  */
 fun dayItems(tasks: List<Task>, occurrences: List<Occurrence>): List<DayItem> =
     (tasks.map { DayItem.TaskItem(it) } + occurrences.map { DayItem.RepeatItem(it) })
-        .sortedWith(compareBy(nullsLast()) { it.time })
+        .sortedWith(compareBy<DayItem, LocalTime?>(nullsLast()) { it.time }.thenBy { it.dayRank })
 
 /**
  * Строка дня для «Сегодня», «Недели» и «Дня»: задача или день повторения — оба через [TaskRow].
@@ -172,3 +182,10 @@ private fun occurrenceSubtitle(task: Task): String? {
 @Composable
 fun labelColorOf(listId: Long?, lists: List<TaskList>) =
     lists.firstOrNull { it.id == listId && !it.isInbox }?.let { PlannerTheme.paper.label(it.color) }
+
+/**
+ * Можно ли перетащить строку в её части дня («Сегодня», экран дня): только несделанную задачу без времени.
+ * У дела со временем место задаёт время, день повторения ещё не задача (ему некуда записать место),
+ * сделанное — внизу.
+ */
+val DayItem.isMovable: Boolean get() = this is DayItem.TaskItem && !isDone && time == null

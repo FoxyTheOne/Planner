@@ -112,6 +112,10 @@ data class TaskEntity(
     val prepFor: LocalDate? = null,
     /** Задача «следующий раз» повторения «после выполнения» (см. Task.afterRuleId). Колонка — с версии базы 13. */
     val afterRuleId: Long? = null,
+    /** Место задачи в списке и в дне, если их расставляли перетаскиванием (см. Task.listPosition, Task.dayPosition).
+     * Колонки — с версии базы 14; у старых строк пусто: «не расставляли». */
+    val listPosition: Int? = null,
+    val dayPosition: Int? = null,
 )
 
 /** Строка таблицы `task_lists` — список «Когда-нибудь» в базе Room. */
@@ -149,6 +153,8 @@ fun TaskEntity.toDomain() = Task(
     prepRuleId = prepRuleId,
     prepFor = prepFor,
     afterRuleId = afterRuleId,
+    listPosition = listPosition,
+    dayPosition = dayPosition,
 )
 
 fun Task.toEntity() = TaskEntity(
@@ -173,6 +179,8 @@ fun Task.toEntity() = TaskEntity(
     prepRuleId = prepRuleId,
     prepFor = prepFor,
     afterRuleId = afterRuleId,
+    listPosition = listPosition,
+    dayPosition = dayPosition,
 )
 
 fun TaskListEntity.toDomain() =

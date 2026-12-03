@@ -104,6 +104,13 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE id = :id")
     suspend fun get(id: Long): TaskEntity?
 
+    /** Место задачи в списке / в дне — после перетаскивания (см. RoomTaskRepository.setListOrder, setDayOrder). */
+    @Query("UPDATE tasks SET listPosition = :position WHERE id = :id")
+    suspend fun setListPosition(id: Long, position: Int)
+
+    @Query("UPDATE tasks SET dayPosition = :position WHERE id = :id")
+    suspend fun setDayPosition(id: Long, position: Int)
+
     // @Upsert = insert или update: если строки с таким id нет — вставит, есть — обновит
     @Upsert
     suspend fun addOrUpdate(task: TaskEntity): Long

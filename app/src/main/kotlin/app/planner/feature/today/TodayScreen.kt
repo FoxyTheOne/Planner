@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -45,6 +46,10 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.planner.R
+import app.planner.common.DragItem
+import app.planner.common.isMovable
+import app.planner.common.rememberDragGroup
+import app.planner.common.rememberDragState
 import app.planner.common.AddSheet
 import app.planner.common.DateTexts
 import app.planner.common.DayItem
@@ -148,6 +153,7 @@ fun TodayScreen(
         // Шторка «Запланировать» работает с задачей; день повторения отдаём ей черновиком
         onSwipeSchedule = { item -> scheduling = item.asTask() },
         onAdd = { adding = true },
+        onReorderDay = viewModel::reorderDay,
         showYesterday = showYesterday,
     )
 
@@ -262,14 +268,47 @@ fun TodayContent(
     onSwipeTomorrow: (DayItem) -> Unit,
     onSwipeSchedule: (DayItem) -> Unit,
     onAdd: () -> Unit,
+    onReorderDay: (ids: List<Long>) -> Unit,
     showYesterday: Boolean = false,
 ) {
+    // ПЕРЕТАСКИВАНИЕ дел без времени (DragOrder.kt): в каждом разделе (утро, день, вечер, в любое время)
+    // своя группа — дело переставляют внутри его части дня. Дела со временем идут по времени, дни повторений
+    // (ещё не задачи) и сделанное — как есть. Новый порядок — в базу, когда отпустили
+    val listState = rememberLazyListState()
+    val dayGroups = DaySection.entries.associateWith { section ->
+        rememberDragGroup(state.sections[section].orEmpty().filter { it.isMovable }, key = { it.key }) { order ->
+            onReorderDay(order.mapNotNull { (it as? DayItem.TaskItem)?.task?.id })
+        }
+    }
+    val reorderState = rememberDragState(listState, *dayGroups.values.toTypedArray())
+
+    // Строка плана: и задачу, и день повторения можно смахнуть (сделанное — нет); рисует её общий DayItemRow
+    @Composable
+    fun PlanRow(item: DayItem, modifier: Modifier = Modifier) {
+        SwipeablePlanRow(
+            enabled = !item.isDone,
+            onSwipeTomorrow = { onSwipeTomorrow(item) },
+            onSwipeSchedule = { onSwipeSchedule(item) },
+            modifier = modifier,
+        ) {
+            DayItemRow(
+                item = item,
+                lists = state.lists,
+                goalTitles = state.goalTitles,
+                onToggle = onToggle,
+                onCompleteOccurrence = onCompleteOccurrence,
+                onEdit = onEdit,
+            )
+        }
+    }
+
     Box(
         Modifier
             .fillMaxSize()
             .padding(contentPadding)
     ) {
         LazyColumn(
+            state = listState,
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 96.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
@@ -321,24 +360,16 @@ fun TodayContent(
                 val sectionItems = state.sections[section].orEmpty()
                 if (sectionItems.isNotEmpty()) {
                     item(key = "s_$section") { SectionLabel(stringResource(section.labelRes())) }
-                    items(sectionItems, key = { it.key }) { item ->
-                        // И задачу, и день повторения можно смахнуть (сделанное — нет); рисует строку общий DayItemRow
-                        SwipeablePlanRow(
-                            enabled = !item.isDone,
-                            onSwipeTomorrow = { onSwipeTomorrow(item) },
-                            onSwipeSchedule = { onSwipeSchedule(item) },
-                            modifier = Modifier.animateItem(),
-                        ) {
-                            DayItemRow(
-                                item = item,
-                                lists = state.lists,
-                                goalTitles = state.goalTitles,
-                                onToggle = onToggle,
-                                onCompleteOccurrence = onCompleteOccurrence,
-                                onEdit = onEdit,
-                            )
-                        }
+                    // Раздел — три части подряд: дела со временем, перетаскиваемые дела без времени, остальное
+                    val group = dayGroups.getValue(section)
+                    val first = sectionItems.indexOfFirst { it.isMovable }.takeIf { it >= 0 } ?: sectionItems.size
+                    val before = sectionItems.take(first)
+                    val after = sectionItems.drop(first).filterNot { it.isMovable }
+                    items(before, key = { it.key }) { item -> PlanRow(item, Modifier.animateItem()) }
+                    items(group.items, key = { it.key }) { item ->
+                        DragItem(reorderState, group, item) { PlanRow(item) }
                     }
+                    items(after, key = { it.key }) { item -> PlanRow(item, Modifier.animateItem()) }
                 }
             }
 

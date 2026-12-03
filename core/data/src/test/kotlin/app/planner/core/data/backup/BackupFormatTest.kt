@@ -272,4 +272,21 @@ class BackupFormatTest {
         assertEquals(rule, backupJson.decodeFromString(RuleDto.serializer(), text).toDomain())
         assertTrue(text.contains("\"type\":\"AFTER_DONE\""))
     }
+
+    @Test
+    fun `backup of format 14 has no task order, format 15 keeps it`() {
+        val v14 = """
+            {"formatVersion":14,"exportedAt":"2026-11-20T10:00:00Z","lists":[],
+             "tasks":[{"id":5,"title":"Плитка","createdAt":"2026-10-01T09:00:00Z"}]}
+        """.trimIndent()
+        val old = backupJson.decodeFromString(BackupSnapshot.serializer(), v14).tasks.single()
+        assertEquals(null, old.listPosition)
+        assertEquals(null, old.dayPosition)
+
+        val v15 = v14.replace("\"formatVersion\":14", "\"formatVersion\":15")
+            .replace("\"createdAt\"", "\"listPosition\":2,\"dayPosition\":0,\"createdAt\"")
+        val placed = backupJson.decodeFromString(BackupSnapshot.serializer(), v15).tasks.single()
+        assertEquals(2, placed.listPosition)
+        assertEquals(0, placed.dayPosition)
+    }
 }

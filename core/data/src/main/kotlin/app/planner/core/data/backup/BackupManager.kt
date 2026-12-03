@@ -57,6 +57,8 @@ import javax.inject.Singleton
  * - 13 — лекарства (`medications`) и отметки «принято» (`dosesTaken`). В старых файлах их нет — лекарств нет.
  * - 14 — повторение «после выполнения» (`"type":"AFTER_DONE"`, число в `n`, единица в `unit`), у задач `afterRuleId`.
  *   Старое приложение такой тип не знает, поэтому номер формата растёт: оно честно скажет «файл новее».
+ * - 15 — свой порядок задач: у задач `listPosition` (место в списке) и `dayPosition` (место в дне).
+ *   В старых файлах их нет — «не расставляли», порядок как раньше.
  *
  * Даты в файле записаны текстом (`"2026-10-12"`), а не числами, как в базе: файл — это
  * «на всякий случай», и его должно быть можно прочитать глазами и через много лет.
@@ -66,7 +68,7 @@ class BackupManager @Inject constructor(
     private val db: PlannerDatabase,
 ) {
     companion object {
-        const val FORMAT_VERSION = 14
+        const val FORMAT_VERSION = 15
     }
 
     private val json = backupJson
@@ -183,6 +185,8 @@ data class TaskDto(
     val prepRuleId: Long? = null,
     val prepFor: String? = null,
     val afterRuleId: Long? = null,
+    val listPosition: Int? = null,
+    val dayPosition: Int? = null,
 )
 
 private fun TaskListEntity.toDto() = TaskListDto(id, name, color.name, position, isInbox)
@@ -217,6 +221,8 @@ private fun TaskEntity.toDto() = TaskDto(
     prepRuleId = prepRuleId,
     prepFor = prepFor?.toString(),
     afterRuleId = afterRuleId,
+    listPosition = listPosition,
+    dayPosition = dayPosition,
 )
 
 private fun TaskDto.toEntity() = TaskEntity(
@@ -241,6 +247,8 @@ private fun TaskDto.toEntity() = TaskEntity(
     prepRuleId = prepRuleId,
     prepFor = prepFor?.let(LocalDate::parse),
     afterRuleId = afterRuleId,
+    listPosition = listPosition,
+    dayPosition = dayPosition,
 )
 
 /** Цель в файле. Её шаги — обычные задачи (TaskDto с goalId), этапы — отдельно (GoalStageDto). */

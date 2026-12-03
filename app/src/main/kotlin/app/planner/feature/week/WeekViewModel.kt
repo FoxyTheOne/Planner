@@ -131,6 +131,9 @@ class WeekViewModel @Inject constructor(
         commands.save(result) { it.date in shownDays }
     }
 
+    /** Новый порядок дел без времени в части дня — их перетащили на экране дня. */
+    fun reorderDay(ids: List<Long>) = viewModelScope.launch { tasks.setDayOrder(ids) }
+
     /** Перетащили в режиме планирования: день известен, часть дня и время задача сохраняет свои. */
     fun dropOnDay(taskId: Long, day: LocalDate) = viewModelScope.launch {
         val task = tasks.getTask(taskId) ?: return@launch

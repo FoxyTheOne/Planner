@@ -249,6 +249,9 @@ class TodayViewModel @Inject constructor(
 
     fun resumeRule(ruleId: Long) = viewModelScope.launch { commands.resumeRule(ruleId) }
 
+    /** Новый порядок дел без времени в части дня — как их расставили перетаскиванием. */
+    fun reorderDay(ids: List<Long>) = viewModelScope.launch { tasks.setDayOrder(ids) }
+
     fun moveToTomorrow(task: Task) = viewModelScope.launch { commands.moveToTomorrow(task) }
     fun schedule(task: Task, slot: Slot, reminder: Reminder? = task.reminder) =
         viewModelScope.launch { commands.schedule(task, slot, reminder) }

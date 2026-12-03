@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -32,6 +33,9 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.planner.R
+import app.planner.common.DragItem
+import app.planner.common.rememberDragGroup
+import app.planner.common.rememberDragState
 import app.planner.common.AddSheet
 import app.planner.common.DateTexts
 import app.planner.common.EditorTarget
@@ -95,6 +99,7 @@ fun ListDetailScreen(
         contentPadding = contentPadding,
         onBack = onBack,
         onEditList = { editingList = it },
+        onReorder = viewModel::reorder,
         onToggle = viewModel::toggle,
         onEdit = { editing = EditorTarget(it) },
         // Тап по повторению — его правило в том же редакторе, что и на других экранах
@@ -163,6 +168,7 @@ fun ListDetailContent(
     contentPadding: PaddingValues,
     onBack: () -> Unit,
     onEditList: (TaskList) -> Unit,
+    onReorder: (ids: List<Long>) -> Unit,
     onToggle: (Task) -> Unit,
     onEdit: (Task) -> Unit,
     onEditRule: (RecurrenceRule) -> Unit,
@@ -171,6 +177,38 @@ fun ListDetailContent(
 ) {
     val paper = PlannerTheme.paper
     val list = state.list
+    // Перетаскивание задач без даты (DragOrder.kt). Новый порядок — в базу, когда отпустили
+    val listState = rememberLazyListState()
+    val taskGroup = rememberDragGroup(state.tasks.filter { it.date == null }, key = { it.id }) { order ->
+        onReorder(order.map { it.id })
+    }
+    val reorderState = rememberDragState(listState, taskGroup)
+
+    // Одна строка задачи — одинаковая и у тех, что без даты (их перетаскивают), и у запланированных
+    @Composable
+    fun TaskLine(task: Task) {
+        TaskRow(
+            title = task.title,
+            done = task.isDone,
+            onToggle = { onToggle(task) },
+            onClick = { onEdit(task) },
+            subtitle = task.notePreview,
+            dimmed = task.isScheduled,
+            reminder = Reminders.hasReminder(task),
+            trailingBadge = task.date?.let(DateTexts::shortDay),
+            toggleDescription = stringResource(R.string.cd_mark_done),
+            trailing = {
+                IconButton(onClick = { onSchedule(task) }) {
+                    Icon(
+                        Icons.Outlined.CalendarMonth,
+                        stringResource(R.string.schedule_title),
+                        tint = paper.inkMuted
+                    )
+                }
+            },
+        )
+        DashedRule()
+    }
     Box(
         Modifier
             .fillMaxSize()
@@ -212,6 +250,7 @@ fun ListDetailContent(
             }
 
             LazyColumn(
+                state = listState,
                 contentPadding = PaddingValues(
                     start = 20.dp,
                     end = 12.dp,
@@ -228,31 +267,14 @@ fun ListDetailContent(
                         )
                     }
                 }
-                items(state.tasks, key = { it.id }) { task ->
+                // Задачи без даты («когда-нибудь») можно переставить: подержать и тащить (DragOrder.kt).
+                // Запланированные — ниже, по дате: их порядок задаёт календарь
+                items(taskGroup.items, key = { it.id }) { task ->
+                    DragItem(reorderState, taskGroup, task) { TaskLine(task) }
+                }
+                items(state.tasks.filter { it.date != null }, key = { it.id }) { task ->
                     // animateItem — плавное перемещение строки, когда задача меняет место в списке
-                    Column(Modifier.animateItem()) {
-                        TaskRow(
-                            title = task.title,
-                            done = task.isDone,
-                            onToggle = { onToggle(task) },
-                            onClick = { onEdit(task) },
-                            subtitle = task.notePreview,
-                            dimmed = task.isScheduled,
-                            reminder = Reminders.hasReminder(task),
-                            trailingBadge = task.date?.let(DateTexts::shortDay),
-                            toggleDescription = stringResource(R.string.cd_mark_done),
-                            trailing = {
-                                IconButton(onClick = { onSchedule(task) }) {
-                                    Icon(
-                                        Icons.Outlined.CalendarMonth,
-                                        stringResource(R.string.schedule_title),
-                                        tint = paper.inkMuted
-                                    )
-                                }
-                            },
-                        )
-                        DashedRule()
-                    }
+                    Column(Modifier.animateItem()) { TaskLine(task) }
                 }
                 // Повторения этого списка — отдельным разделом внизу: это не дела «когда-нибудь»,
                 // а расписание, поэтому без галочки. Тап — редактор повторения

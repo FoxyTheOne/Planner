@@ -71,6 +71,7 @@ private fun DayPreview() {
             onToggle = {},
             onCompleteOccurrence = {},
             onEdit = {},
+            onReorderDay = {},
         )
     }
 }

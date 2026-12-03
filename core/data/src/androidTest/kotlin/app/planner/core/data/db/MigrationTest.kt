@@ -405,4 +405,33 @@ class MigrationTest {
             db.close()
         }
     }
+
+    @Test
+    fun migrate13To14_oldTasksAreNotPlaced() = runBlocking {
+        helper.createDatabase(dbName, 13).apply {
+            execSQL(
+                "INSERT INTO tasks (id, title, note, status, isSample, createdAt, position) " +
+                    "VALUES (10, 'Купить лампу', '', 'OPEN', 0, 0, 0)",
+            )
+            close()
+        }
+
+        helper.runMigrationsAndValidate(dbName, 14, true).close()
+
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = Room.databaseBuilder(context, PlannerDatabase::class.java, dbName).build()
+        try {
+            // Старая задача — «не расставляли»: порядок у неё как раньше
+            val old = db.taskDao().get(10)!!.toDomain()
+            assertEquals(null, old.listPosition)
+            assertEquals(null, old.dayPosition)
+            // Новые поля записываются и читаются обратно
+            db.taskDao().addOrUpdate(old.copy(listPosition = 2, dayPosition = 0).toEntity())
+            val placed = db.taskDao().get(10)!!.toDomain()
+            assertEquals(2, placed.listPosition)
+            assertEquals(0, placed.dayPosition)
+        } finally {
+            db.close()
+        }
+    }
 }

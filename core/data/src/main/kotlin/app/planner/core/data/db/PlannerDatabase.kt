@@ -51,6 +51,8 @@ import androidx.room.migration.AutoMigrationSpec
  *   Новые таблицы — Room создаст их сам, старые данные не трогаются.
  * - 13 — повторение «после выполнения» (УЗИ раз в год от последнего): у правил колонка intervalUnit
  *   (в чём интервал), у задач afterRuleId (задача «следующий раз»). У старых строк пустые.
+ * - 14 — свой порядок задач: у задач колонки listPosition (место в списке) и dayPosition (место в дне),
+ *   их расставляют перетаскиванием. У старых строк пустые — «не расставляли», порядок как раньше.
  *
  * Класс абстрактный: реализацию Room генерирует сам при сборке.
  * Создаётся в `StorageModule` (см. `di/DataModule.kt`).
@@ -61,7 +63,7 @@ import androidx.room.migration.AutoMigrationSpec
         GoalEntity::class, GoalStageEntity::class,
         MedicationEntity::class, DoseTakenEntity::class,
     ],
-    version = 13,
+    version = 14,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -76,6 +78,7 @@ import androidx.room.migration.AutoMigrationSpec
         AutoMigration(from = 10, to = 11),
         AutoMigration(from = 11, to = 12),
         AutoMigration(from = 12, to = 13),
+        AutoMigration(from = 13, to = 14),
     ],
 )
 @TypeConverters(Converters::class)

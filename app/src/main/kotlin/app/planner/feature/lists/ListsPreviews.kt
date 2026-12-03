@@ -69,6 +69,7 @@ private fun ListDetailPreview() {
             contentPadding = PaddingValues(),
             onBack = {},
             onEditList = {},
+            onReorder = {},
             onToggle = {},
             onEdit = {},
             onEditRule = {},

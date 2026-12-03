@@ -31,6 +31,11 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.planner.R
+import app.planner.common.DayItem
+import app.planner.common.DragItem
+import app.planner.common.isMovable
+import app.planner.common.rememberDragGroup
+import app.planner.common.rememberDragState
 import app.planner.common.AddSheet
 import app.planner.common.DateTexts
 import app.planner.common.DayItemRow
@@ -80,6 +85,7 @@ fun DayScreen(
         onToggle = viewModel::toggle,
         onCompleteOccurrence = viewModel::completeOccurrence,
         onEdit = { editing = EditorTarget(it) },
+        onReorderDay = viewModel::reorderDay,
     )
 
     pickSlot?.let { slot ->
@@ -121,6 +127,7 @@ fun DayScreen(
  * Её показывает превью в Android Studio (см. `WeekPreviews.kt`).
  *
  * @param onPickSlot нажали на пустое место — «без времени» или конкретный час.
+ * @param onReorderDay новый порядок дел без времени в части дня (id по порядку) — их перетащили.
  */
 @Composable
 fun DayContent(
@@ -132,17 +139,35 @@ fun DayContent(
     onToggle: (Task) -> Unit,
     onCompleteOccurrence: (Occurrence) -> Unit,
     onEdit: (Task) -> Unit,
+    onReorderDay: (ids: List<Long>) -> Unit,
 ) {
     val items = state.itemsByDay[date].orEmpty()
     val untimed = items.filter { it.time == null }
     val byHour = items.filter { it.time != null }.groupBy { it.time!!.hour }
     val paper = PlannerTheme.paper
+    // groupBy собирает строки без времени по части дня; null — «в любое время», он последний
+    val byPart = untimed.groupBy { it.partOfDay }
+    // Сколько строк списка над часами: «без времени · добавить», если таких дел нет, или подписи частей дня и сами дела
+    val rowsAboveHours = if (untimed.isEmpty()) 1 else byPart.size + untimed.size
     // Открываем шкалу ближе к текущему часу, а не с шести утра
     val listState = rememberLazyListState(
-        initialFirstVisibleItemIndex = if (date == state.today) (LocalTime.now().hour - HOURS.first - 1).coerceAtLeast(
+        initialFirstVisibleItemIndex = if (date == state.today) {
+            (LocalTime.now().hour - HOURS.first - 1).coerceAtLeast(0) + rowsAboveHours
+        } else {
             0
-        ) + 1 else 0,
+        },
     )
+
+    // Перетаскивание дел без времени (DragOrder.kt) — в каждой части дня своя группа
+    val partGroups = (PartOfDay.entries + null).associateWith { part ->
+        rememberDragGroup(byPart[part].orEmpty().filter { it.isMovable }, key = { it.key }) { order ->
+            onReorderDay(order.mapNotNull { (it as? DayItem.TaskItem)?.task?.id })
+        }
+    }
+    val reorderState = rememberDragState(listState, *partGroups.values.toTypedArray())
+
+    @Composable
+    fun ItemRow(item: DayItem) = DayItemRow(item, state.lists, state.goalTitles, onToggle, onCompleteOccurrence, onEdit)
 
     Column(
         Modifier
@@ -172,8 +197,8 @@ fun DayContent(
             state = listState,
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp)
         ) {
-            item {
-                if (untimed.isEmpty()) {
+            if (untimed.isEmpty()) {
+                item(key = "no_time") {
                     SectionLabel(stringResource(R.string.day_no_time))
                     Text(
                         stringResource(R.string.week_add),
@@ -184,28 +209,25 @@ fun DayContent(
                             .padding(vertical = 10.dp),
                     )
                 }
-                // Без точного времени — по частям дня, как на «Сегодня»: «утро», «день», «вечер»,
-                // «в любое время». Раньше всё это шло одним разделом «без времени», и задача,
-                // которой поставили «день», выглядела так, будто изменение не сохранилось.
-                // groupBy собирает строки по части дня; null — «в любое время», он последний
-                val byPart = untimed.groupBy { it.partOfDay }
-                (PartOfDay.entries + null).forEach { part ->
-                    val partItems = byPart[part] ?: return@forEach
+            }
+            // Без точного времени — по частям дня, как на «Сегодня»: «утро», «день», «вечер»,
+            // «в любое время». Раньше всё это шло одним разделом «без времени», и задача,
+            // которой поставили «день», выглядела так, будто изменение не сохранилось.
+            // Каждая строка — отдельный элемент списка: так её можно перетащить внутри её части дня
+            // (сначала дела, которые можно переставлять, потом дни повторений и сделанное)
+            (PartOfDay.entries + null).forEach { part ->
+                val partItems = byPart[part] ?: return@forEach
+                item(key = "part_$part") {
                     SectionLabel(
                         stringResource(part?.labelRes() ?: R.string.part_anytime),
                         modifier = Modifier.padding(top = 8.dp),
                     )
-                    partItems.forEach { item ->
-                        DayItemRow(
-                            item,
-                            state.lists,
-                            state.goalTitles,
-                            onToggle,
-                            onCompleteOccurrence,
-                            onEdit,
-                        )
-                    }
                 }
+                val group = partGroups.getValue(part)
+                items(group.items, key = { it.key }) { item ->
+                    DragItem(reorderState, group, item) { ItemRow(item) }
+                }
+                items(partItems.filterNot { it.isMovable }, key = { it.key }) { item -> ItemRow(item) }
             }
             items(HOURS.toList(), key = { it }) { hour ->
                 Row(
@@ -224,16 +246,7 @@ fun DayContent(
                     )
                     Column(Modifier.weight(1f)) {
                         DashedRule()
-                        byHour[hour].orEmpty().forEach { item ->
-                            DayItemRow(
-                                item,
-                                state.lists,
-                                state.goalTitles,
-                                onToggle,
-                                onCompleteOccurrence,
-                                onEdit,
-                            )
-                        }
+                        byHour[hour].orEmpty().forEach { item -> ItemRow(item) }
                     }
                 }
             }

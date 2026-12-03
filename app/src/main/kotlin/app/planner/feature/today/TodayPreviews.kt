@@ -119,5 +119,6 @@ private fun TodayContentForPreview(state: TodayUiState, showYesterday: Boolean =
     onSwipeTomorrow = {},
     onSwipeSchedule = {},
     onAdd = {},
+    onReorderDay = {},
     showYesterday = showYesterday,
 )

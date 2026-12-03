@@ -7,6 +7,7 @@ import app.planner.core.data.db.toEntity
 import app.planner.core.domain.model.Slot
 import app.planner.core.domain.model.Task
 import app.planner.core.domain.model.TaskStatus
+import app.planner.core.domain.order.TaskOrder
 import app.planner.core.domain.overdue.Overdue
 import app.planner.core.domain.repository.ITaskListRepository
 import app.planner.core.domain.repository.ITaskRepository
@@ -93,13 +94,29 @@ class RoomTaskRepository @Inject constructor(
         // Шаг цели живёт в своей цели — ему список не нужен
         val withList =
             if (task.listId == null && !task.isGoalStep) task.copy(listId = lists.inboxId()) else task
-        // @Upsert вставляет новую строку или обновляет существующую (по id) и возвращает Long:
-        // - если строка ВСТАВЛЕНА — её номер в таблице (rowId). У нас id — автоматический первичный
-        //   ключ, поэтому rowId = это и есть новый id, который база только что выдала задаче;
-        // - если строка ОБНОВЛЕНА — -1 (нового номера нет).
-        val rowId = taskDao.addOrUpdate(withList.toEntity())
-        // Новая задача (id = 0) — берём id, выданный базой; существующая — её id и так известен
-        return if (task.id == 0L) rowId else task.id
+        // Прочитать старую версию и записать новую — одной транзакцией (см. «КОГДА НУЖЕН withTransaction» ниже)
+        return db.withTransaction {
+            // Переехала на другой день или в другой список — место там сбрасывается (правило — в TaskOrder)
+            val old = if (task.id == 0L) null else taskDao.get(task.id)?.toDomain()
+            val placed = TaskOrder.keepOrReset(old, withList)
+            // @Upsert вставляет новую строку или обновляет существующую (по id) и возвращает Long:
+            // - если строка ВСТАВЛЕНА — её номер в таблице (rowId). У нас id — автоматический первичный
+            //   ключ, поэтому rowId = это и есть новый id, который база только что выдала задаче;
+            // - если строка ОБНОВЛЕНА — -1 (нового номера нет).
+            val rowId = taskDao.addOrUpdate(placed.toEntity())
+            // Новая задача (id = 0) — берём id, выданный базой; существующая — её id и так известен
+            if (task.id == 0L) rowId else task.id
+        }
+    }
+
+    /** Новый порядок задач в списке: каждой — её номер в [ids]. Одной транзакцией — «всё или ничего». */
+    override suspend fun setListOrder(ids: List<Long>) = db.withTransaction {
+        ids.forEachIndexed { index, id -> taskDao.setListPosition(id, index) }
+    }
+
+    /** Новый порядок дел в дне — так же. */
+    override suspend fun setDayOrder(ids: List<Long>) = db.withTransaction {
+        ids.forEachIndexed { index, id -> taskDao.setDayPosition(id, index) }
     }
 
     override suspend fun delete(task: Task) = taskDao.delete(task.toEntity())
@@ -123,7 +140,9 @@ class RoomTaskRepository @Inject constructor(
             task.copy(
                 date = slot.date,
                 partOfDay = slot.partOfDay,
-                time = slot.time
+                time = slot.time,
+                // Другой день — место в дне сбрасывается: в том дне свой порядок (см. TaskOrder)
+                dayPosition = task.dayPosition.takeIf { task.date == slot.date },
             )
         )
     }
@@ -160,7 +179,8 @@ class RoomTaskRepository @Inject constructor(
 
     override suspend fun moveOverdueToDate(today: LocalDate, target: LocalDate) =
         db.withTransaction {
-            taskDao.upsertAll(taskDao.getOverdue(today).map { it.copy(date = target) })
+            // На новый день — без места в старом дне (см. TaskOrder.keepOrReset)
+            taskDao.upsertAll(taskDao.getOverdue(today).map { it.copy(date = target, dayPosition = null) })
         }
 
     override suspend fun returnAllOverdueToLists(today: LocalDate) = db.withTransaction {
