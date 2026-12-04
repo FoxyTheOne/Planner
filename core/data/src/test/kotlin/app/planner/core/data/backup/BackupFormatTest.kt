@@ -289,4 +289,31 @@ class BackupFormatTest {
         assertEquals(2, placed.listPosition)
         assertEquals(0, placed.dayPosition)
     }
+
+    @Test
+    fun `backup of format 15 has no diary`() {
+        val v15 = """
+            {"formatVersion":15,"exportedAt":"2026-11-28T10:00:00Z","lists":[],"tasks":[]}
+        """.trimIndent()
+
+        assertTrue(backupJson.decodeFromString(BackupSnapshot.serializer(), v15).diary.isEmpty())
+    }
+
+    @Test
+    fun `diary entry is written readable - answers in order, free text without question`() {
+        val dto = DiaryEntryDto(
+            date = "2026-12-03",
+            mood = "GOOD",
+            emotions = listOf("CALM", "GRATITUDE"),
+            answers = listOf(DiaryAnswerDto("good_small", "Солнце утром"), DiaryAnswerDto(null, "Просто мысли")),
+            updatedAt = "2026-12-03T21:00:00Z",
+        )
+
+        val text = backupJson.encodeToString(DiaryEntryDto.serializer(), dto)
+
+        assertEquals(dto, backupJson.decodeFromString(DiaryEntryDto.serializer(), text))
+        // Дата и настроение — словами, чтобы файл можно было прочитать глазами
+        assertTrue(text.contains("\"date\":\"2026-12-03\""))
+        assertTrue(text.contains("\"mood\":\"GOOD\""))
+    }
 }

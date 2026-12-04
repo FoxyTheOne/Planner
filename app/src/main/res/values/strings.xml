@@ -475,4 +475,36 @@
     <string name="widget_empty">Nothing planned for today</string>
     <string name="widget_habits_section">habits</string>
     <string name="widget_plan_section">plan</string>
+
+    <!-- Дневник: вопросы-подсказки. Ключ после diary_q_ — постоянный (см. DiaryBank), его не меняют -->
+    <string name="diary_q_state_word">What word would describe today?</string>
+    <string name="diary_q_state_body">What does your body feel right now?</string>
+    <string name="diary_q_state_weather">If today were weather, what kind would it be?</string>
+    <string name="diary_q_state_thought">Which thought kept coming back today?</string>
+    <string name="diary_q_state_energy">What took energy today, and what gave it?</string>
+    <string name="diary_q_state_honest">How are you right now, honestly?</string>
+    <string name="diary_q_good_small">What small good thing happened today?</string>
+    <string name="diary_q_good_smile">What made you smile today?</string>
+    <string name="diary_q_good_done">What went well today, even a little?</string>
+    <string name="diary_q_good_grateful">What are you grateful for today?</string>
+    <string name="diary_q_good_moment">Which moment of today would you like to remember?</string>
+    <string name="diary_q_good_beauty">What beautiful thing did you notice today?</string>
+    <string name="diary_q_good_new">What did you learn or try for the first time today?</string>
+    <string name="diary_q_good_proud">What can you be proud of today?</string>
+    <string name="diary_q_support_helped">What helped today?</string>
+    <string name="diary_q_support_person">Who was there for you today?</string>
+    <string name="diary_q_support_self">What did you do for yourself today?</string>
+    <string name="diary_q_support_rest">When did you manage to rest today?</string>
+    <string name="diary_q_support_kind">What kind thing did you do for someone?</string>
+    <string name="diary_q_support_friend">What would you say to a friend who had a day like yours?</string>
+    <string name="diary_q_hard_heavy">What was hard today?</string>
+    <string name="diary_q_hard_worry">What is worrying you right now?</string>
+    <string name="diary_q_hard_letgo">What would you like to let go of?</string>
+    <string name="diary_q_hard_differently">What would you have done differently today?</string>
+    <string name="diary_q_hard_unsaid">What was left unsaid?</string>
+    <string name="diary_q_tomorrow_wait">What are you looking forward to tomorrow?</string>
+    <string name="diary_q_tomorrow_one">One thing that would make tomorrow better?</string>
+    <string name="diary_q_tomorrow_gentle">How could you take care of yourself tomorrow?</string>
+    <string name="diary_q_tomorrow_skip">What could you skip tomorrow?</string>
+    <string name="diary_q_tomorrow_week">What would you like this week — not a task, just for you?</string>
 </resources>

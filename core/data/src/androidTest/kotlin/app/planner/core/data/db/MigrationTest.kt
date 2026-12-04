@@ -4,12 +4,16 @@ import androidx.room.Room
 import androidx.room.testing.MigrationTestHelper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.planner.core.data.repository.RoomDiaryRepository
 import app.planner.core.data.repository.RoomMedicationRepository
 import app.planner.core.data.repository.RoomRecurrenceRepository
+import app.planner.core.domain.model.DiaryAnswer
+import app.planner.core.domain.model.DiaryEntry
 import app.planner.core.domain.model.Goal
 import app.planner.core.domain.model.GoalStage
 import app.planner.core.domain.model.IntervalUnit
 import app.planner.core.domain.model.Medication
+import app.planner.core.domain.model.Mood
 import app.planner.core.domain.model.Pause
 import app.planner.core.domain.model.Reminder
 import app.planner.core.domain.model.RecurrenceRule
@@ -430,6 +434,40 @@ class MigrationTest {
             val placed = db.taskDao().get(10)!!.toDomain()
             assertEquals(2, placed.listPosition)
             assertEquals(0, placed.dayPosition)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun migrate14To15_diaryArrivesEmptyAndWorks() = runBlocking {
+        helper.createDatabase(dbName, 14).apply {
+            execSQL(
+                "INSERT INTO tasks (id, title, note, status, isSample, createdAt, position) " +
+                    "VALUES (10, 'Купить лампу', '', 'OPEN', 0, 0, 0)",
+            )
+            close()
+        }
+
+        helper.runMigrationsAndValidate(dbName, 15, true).close()
+
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = Room.databaseBuilder(context, PlannerDatabase::class.java, dbName).build()
+        try {
+            // Старые данные на месте, записей дневника пока нет
+            assertEquals("Купить лампу", db.taskDao().get(10)!!.title)
+            val repo = RoomDiaryRepository(db)
+            assertTrue(repo.observeEntries().first().isEmpty())
+
+            // Запись сохраняется и читается обратно
+            val dec3 = LocalDate.of(2026, 12, 3)
+            // Время — целыми миллисекундами: так его хранит база (Instant.now() точнее, и записи бы не совпали)
+            val entry = DiaryEntry(
+                dec3, mood = Mood.EVEN, answers = listOf(DiaryAnswer(null, "Обычный день")),
+                updatedAt = Instant.ofEpochMilli(1_000),
+            )
+            repo.save(entry)
+            assertEquals(entry, repo.observeEntry(dec3).first())
         } finally {
             db.close()
         }

@@ -1,6 +1,8 @@
 package app.planner.core.data.backup
 
 import androidx.room.withTransaction
+import app.planner.core.data.db.DiaryAnswerEntity
+import app.planner.core.data.db.DiaryEntryEntity
 import app.planner.core.data.db.DoseTakenEntity
 import app.planner.core.data.db.GoalEntity
 import app.planner.core.data.db.GoalStageEntity
@@ -59,6 +61,7 @@ import javax.inject.Singleton
  *   Старое приложение такой тип не знает, поэтому номер формата растёт: оно честно скажет «файл новее».
  * - 15 — свой порядок задач: у задач `listPosition` (место в списке) и `dayPosition` (место в дне).
  *   В старых файлах их нет — «не расставляли», порядок как раньше.
+ * - 16 — дневник (`diary`): записи дней с настроением, силами, эмоциями и ответами. В старых файлах его нет — записей нет.
  *
  * Даты в файле записаны текстом (`"2026-10-12"`), а не числами, как в базе: файл — это
  * «на всякий случай», и его должно быть можно прочитать глазами и через много лет.
@@ -68,7 +71,7 @@ class BackupManager @Inject constructor(
     private val db: PlannerDatabase,
 ) {
     companion object {
-        const val FORMAT_VERSION = 15
+        const val FORMAT_VERSION = 16
     }
 
     private val json = backupJson
@@ -86,6 +89,7 @@ class BackupManager @Inject constructor(
                 stages = db.goalDao().getAllStages().map { it.toDto() },
                 medications = db.medicationDao().getAll().map { it.toDomain().toDto() },
                 dosesTaken = db.medicationDao().getAllTaken().map { it.toDto() },
+                diary = diaryToDto(db.diaryDao().getAll(), db.diaryDao().getAllAnswers()),
             )
         }
         output.bufferedWriter().use {
@@ -108,6 +112,7 @@ class BackupManager @Inject constructor(
         db.recurrenceRuleDao().deleteAll()
         db.goalDao().deleteAll() // этапы удалятся вместе с целями (CASCADE)
         db.medicationDao().deleteAll() // отметки «принято» удалятся вместе с лекарствами (CASCADE)
+        db.diaryDao().deleteAll() // ответы удалятся вместе с записями (CASCADE)
         db.taskListDao().deleteAll()
         // Сначала списки: задачи и правила ссылаются на них (внешний ключ listId)
         db.taskListDao().insertAll(snapshot.lists.map { it.toEntity() })
@@ -120,6 +125,9 @@ class BackupManager @Inject constructor(
         // Лекарства ни на что не ссылаются, а отметки — на лекарства: сначала лекарства
         db.medicationDao().insertAll(snapshot.medications.map { it.toDomain().toEntity() })
         db.medicationDao().insertAllTaken(snapshot.dosesTaken.map { it.toEntity() })
+        // Дневник ни на что не ссылается; ответы — на записи дней: сначала записи
+        db.diaryDao().insertAll(snapshot.diary.map { it.toEntity() })
+        db.diaryDao().insertAnswers(snapshot.diary.flatMap { it.answerEntities() })
     }
 }
 
@@ -151,6 +159,8 @@ data class BackupSnapshot(
     // Лекарств нет в копиях форматов 1–12
     val medications: List<MedicationDto> = emptyList(),
     val dosesTaken: List<DoseTakenDto> = emptyList(),
+    // Дневника нет в копиях форматов 1–15
+    val diary: List<DiaryEntryDto> = emptyList(),
 )
 
 @Serializable
@@ -490,3 +500,52 @@ private fun DoseTakenDto.toEntity() =
         LocalTime.parse(time),
         Instant.parse(takenAt)
     )
+
+/**
+ * Запись дневника за день — вместе со своими ответами, как она и выглядит для человека.
+ * Настроение и силы — названиями вариантов («GOOD», «LOW»), эмоции — списком названий.
+ */
+@Serializable
+data class DiaryEntryDto(
+    val date: String,
+    val mood: String? = null,
+    val energy: String? = null,
+    val emotions: List<String> = emptyList(),
+    val answers: List<DiaryAnswerDto> = emptyList(),
+    val updatedAt: String,
+)
+
+/** Ответ в записи: ключ вопроса (null — свободный текст) и сам текст. Порядок — как в списке. */
+@Serializable
+data class DiaryAnswerDto(
+    val questionKey: String? = null,
+    val text: String,
+)
+
+/** Записи и все ответы из базы → записи для файла: каждой — её ответы по порядку. */
+private fun diaryToDto(entries: List<DiaryEntryEntity>, answers: List<DiaryAnswerEntity>): List<DiaryEntryDto> {
+    val byDate = answers.groupBy { it.date }
+    return entries.map { entry ->
+        DiaryEntryDto(
+            date = entry.date.toString(),
+            mood = entry.mood,
+            energy = entry.energy,
+            emotions = entry.emotions.split(",").filter { it.isNotBlank() },
+            answers = byDate[entry.date].orEmpty().sortedBy { it.position }
+                .map { DiaryAnswerDto(it.questionKey, it.text) },
+            updatedAt = entry.updatedAt.toString(),
+        )
+    }
+}
+
+private fun DiaryEntryDto.toEntity() = DiaryEntryEntity(
+    date = LocalDate.parse(date),
+    mood = mood,
+    energy = energy,
+    emotions = emotions.joinToString(","),
+    updatedAt = Instant.parse(updatedAt),
+)
+
+private fun DiaryEntryDto.answerEntities() = answers.mapIndexed { index, answer ->
+    DiaryAnswerEntity(date = LocalDate.parse(date), position = index, questionKey = answer.questionKey, text = answer.text)
+}

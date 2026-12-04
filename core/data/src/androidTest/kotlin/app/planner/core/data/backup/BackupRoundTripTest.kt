@@ -10,6 +10,12 @@ import app.planner.core.data.db.PlannerDatabase
 import app.planner.core.data.db.TaskEntity
 import app.planner.core.data.db.TaskListEntity
 import app.planner.core.data.db.toEntity
+import app.planner.core.data.repository.RoomDiaryRepository
+import app.planner.core.domain.model.DiaryAnswer
+import app.planner.core.domain.model.DiaryEntry
+import app.planner.core.domain.model.Emotion
+import app.planner.core.domain.model.Energy
+import app.planner.core.domain.model.Mood
 import app.planner.core.domain.model.FoodRelation
 import app.planner.core.domain.model.ListColor
 import app.planner.core.domain.model.Medication
@@ -119,6 +125,16 @@ class BackupRoundTripTest {
                 DoseTakenEntity(1, LocalDate.of(2026, 10, 7), LocalTime.of(9, 0), Instant.ofEpochMilli(5_000)),
             )
 
+            // Запись дневника: настроение, силы, эмоции, ответ на вопрос и свободный текст
+            RoomDiaryRepository(source).save(
+                DiaryEntry(
+                    date = LocalDate.of(2026, 12, 3), mood = Mood.GOOD, energy = Energy.LOW,
+                    emotions = setOf(Emotion.CALM, Emotion.TIRED),
+                    answers = listOf(DiaryAnswer("good_small", "Солнце утром"), DiaryAnswer(null, "Устала, но день хороший")),
+                    updatedAt = Instant.ofEpochMilli(6_000),
+                ),
+            )
+
             // 2. Экспорт в «файл» (массив байтов в памяти) и восстановление во вторую базу
             val file = ByteArrayOutputStream()
             BackupManager(source).export(file)
@@ -133,6 +149,12 @@ class BackupRoundTripTest {
             assertEquals(source.goalDao().getAllStages(), target.goalDao().getAllStages())
             assertEquals(source.medicationDao().getAll(), target.medicationDao().getAll())
             assertEquals(source.medicationDao().getAllTaken(), target.medicationDao().getAllTaken())
+            assertEquals(source.diaryDao().getAll(), target.diaryDao().getAll())
+            // У ответов свой номер строки (id) в копию не попадает — сравниваем всё, кроме него
+            assertEquals(
+                source.diaryDao().getAllAnswers().map { it.copy(id = 0) },
+                target.diaryDao().getAllAnswers().map { it.copy(id = 0) },
+            )
         } finally {
             source.close()
             target.close()

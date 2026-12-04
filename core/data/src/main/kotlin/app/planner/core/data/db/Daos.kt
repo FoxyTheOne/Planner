@@ -5,6 +5,7 @@ import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
@@ -330,5 +331,57 @@ interface MedicationDao {
 
     // Отметки удалятся вместе с лекарствами (CASCADE)
     @Query("DELETE FROM medications")
+    suspend fun deleteAll()
+}
+
+/**
+ * «Пульт» дневника (таблицы `diary_entries` и `diary_answers`).
+ * Одна DAO на обе таблицы: ответы без записи дня не живут, и работают с ними всегда вместе.
+ *
+ * @Transaction у запросов, которые возвращают запись вместе с ответами: Room читает две таблицы,
+ * и между двумя чтениями никто не должен успеть их поменять (см. DiaryEntryWithAnswers).
+ */
+@Dao
+interface DiaryDao {
+    @Transaction
+    @Query("SELECT * FROM diary_entries WHERE date = :date")
+    fun observe(date: LocalDate): Flow<DiaryEntryWithAnswers?>
+
+    // Лента — от новых записей к старым
+    @Transaction
+    @Query("SELECT * FROM diary_entries ORDER BY date DESC")
+    fun observeAll(): Flow<List<DiaryEntryWithAnswers>>
+
+    @Upsert
+    suspend fun upsert(entry: DiaryEntryEntity)
+
+    @Insert
+    suspend fun insertAnswers(answers: List<DiaryAnswerEntity>)
+
+    @Query("DELETE FROM diary_answers WHERE date = :date")
+    suspend fun deleteAnswers(date: LocalDate)
+
+    // Ответы удалятся сами (CASCADE)
+    @Query("DELETE FROM diary_entries WHERE date = :date")
+    suspend fun delete(date: LocalDate)
+
+    // Ответы на вопросы (не свободный текст) с дня from — история для выбора вопроса дня.
+    // Пустые ответы не считаются: вопрос не задан, если на него ничего не написали
+    @Query("SELECT * FROM diary_answers WHERE date >= :from AND questionKey IS NOT NULL AND trim(text) != ''")
+    suspend fun getAnsweredSince(from: LocalDate): List<DiaryAnswerEntity>
+
+    // --- Для резервной копии ---
+
+    @Query("SELECT * FROM diary_entries")
+    suspend fun getAll(): List<DiaryEntryEntity>
+
+    @Query("SELECT * FROM diary_answers")
+    suspend fun getAllAnswers(): List<DiaryAnswerEntity>
+
+    @Insert
+    suspend fun insertAll(entries: List<DiaryEntryEntity>)
+
+    // Ответы удалятся вместе с записями (CASCADE)
+    @Query("DELETE FROM diary_entries")
     suspend fun deleteAll()
 }

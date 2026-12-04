@@ -498,4 +498,36 @@
     <string name="widget_empty">На сегодня ничего не запланировано</string>
     <string name="widget_habits_section">привычки</string>
     <string name="widget_plan_section">план</string>
+
+    <!-- Дневник: вопросы-подсказки. Ключ после diary_q_ — постоянный (см. DiaryBank), его не меняют -->
+    <string name="diary_q_state_word">Каким словом описать этот день?</string>
+    <string name="diary_q_state_body">Что сейчас чувствует тело?</string>
+    <string name="diary_q_state_weather">Если бы этот день был погодой — какой?</string>
+    <string name="diary_q_state_thought">Какая мысль сегодня возвращалась чаще всего?</string>
+    <string name="diary_q_state_energy">Что сегодня забирало силы, а что их давало?</string>
+    <string name="diary_q_state_honest">Как вы сейчас — если честно?</string>
+    <string name="diary_q_good_small">Что маленькое и хорошее было сегодня?</string>
+    <string name="diary_q_good_smile">Что сегодня вызвало улыбку?</string>
+    <string name="diary_q_good_done">Что сегодня получилось — пусть даже немного?</string>
+    <string name="diary_q_good_grateful">За что сегодня хочется сказать «спасибо»?</string>
+    <string name="diary_q_good_moment">Какой момент дня хочется запомнить?</string>
+    <string name="diary_q_good_beauty">Что красивое вы сегодня заметили?</string>
+    <string name="diary_q_good_new">Что нового вы сегодня узнали или попробовали?</string>
+    <string name="diary_q_good_proud">Чем вы сегодня можете гордиться?</string>
+    <string name="diary_q_support_helped">Что сегодня помогло?</string>
+    <string name="diary_q_support_person">Кто сегодня был рядом или поддержал?</string>
+    <string name="diary_q_support_self">Что вы сегодня сделали для себя?</string>
+    <string name="diary_q_support_rest">Когда сегодня удалось отдохнуть?</string>
+    <string name="diary_q_support_kind">Что доброе вы сделали для кого-то?</string>
+    <string name="diary_q_support_friend">Что бы вы сказали другу, у которого был такой день?</string>
+    <string name="diary_q_hard_heavy">Что сегодня было тяжело?</string>
+    <string name="diary_q_hard_worry">Что сейчас тревожит?</string>
+    <string name="diary_q_hard_letgo">Что хочется отпустить?</string>
+    <string name="diary_q_hard_differently">Что сегодня хотелось бы сделать иначе?</string>
+    <string name="diary_q_hard_unsaid">Что осталось несказанным?</string>
+    <string name="diary_q_tomorrow_wait">Чего вы ждёте от завтра?</string>
+    <string name="diary_q_tomorrow_one">Одно дело, которое сделает завтра лучше?</string>
+    <string name="diary_q_tomorrow_gentle">Как можно позаботиться о себе завтра?</string>
+    <string name="diary_q_tomorrow_skip">Что завтра можно не делать?</string>
+    <string name="diary_q_tomorrow_week">Чего хочется на этой неделе — не из дел, а для души?</string>
 </resources>
