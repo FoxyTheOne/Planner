@@ -26,16 +26,19 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxDefaults
+import androidx.compose.material3.SwipeToDismissBoxState
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -574,6 +577,18 @@ private fun OverdueBanner(count: Int, onClick: () -> Unit) {
  * только как жест: сами строку не убираем — после переноса она исчезнет из «Сегодня»,
  * когда база пришлёт обновлённый список.
  *
+ * Две ловушки этого компонента, из-за которых «Отменить» не срабатывало (задача возвращалась
+ * и тут же снова уезжала на завтра):
+ * 1. Состояние «строку смахнули» нельзя запоминать через rememberSaveable (так делает готовый
+ *    rememberSwipeToDismissBoxState). LazyColumn хранит такое состояние строки по её ключу,
+ *    даже когда строка ушла из списка. Строка исчезала раньше, чем успевала вернуться на место,
+ *    — и после «Отменить» возвращалась уже «смахнутой», а значит, переносилась ещё раз.
+ *    Поэтому — обычный remember: вернувшаяся строка начинает с чистого листа.
+ * 2. Компонент вызывает onDismiss заново всякий раз, когда ему передают новую лямбду, а строка
+ *    ещё не вернулась на место. Новая лямбда создаётся при каждой перерисовке, поэтому onDismiss
+ *    — одна на всю жизнь строки, а свежие onSwipeTomorrow / onSwipeSchedule она берёт через
+ *    rememberUpdatedState («всегда последняя версия значения, без перезапуска»).
+ *
  * @param enabled можно ли смахивать: сделанное не переносим.
  */
 @Composable
@@ -585,22 +600,30 @@ fun SwipeablePlanRow(
     content: @Composable () -> Unit,
 ) {
     val paper = PlannerTheme.paper
-    val state = rememberSwipeToDismissBoxState()
+    // Порог «смахнула достаточно далеко» — стандартный. Читаем его здесь: внутри remember нельзя
+    val threshold = SwipeToDismissBoxDefaults.positionalThreshold
+    val state = remember { SwipeToDismissBoxState(SwipeToDismissBoxValue.Settled, threshold) }
     val scope = rememberCoroutineScope()
+    val currentOnTomorrow by rememberUpdatedState(onSwipeTomorrow)
+    val currentOnSchedule by rememberUpdatedState(onSwipeSchedule)
+    val onDismiss = remember(state, scope) {
+        { value: SwipeToDismissBoxValue ->
+            // Строку не убираем сами: задача уедет из списка, когда обновится база
+            when (value) {
+                SwipeToDismissBoxValue.EndToStart -> currentOnTomorrow()
+                SwipeToDismissBoxValue.StartToEnd -> currentOnSchedule()
+                SwipeToDismissBoxValue.Settled -> Unit
+            }
+            scope.launch { state.reset() }
+            Unit
+        }
+    }
     SwipeToDismissBox(
         state = state,
         modifier = modifier,
         enableDismissFromStartToEnd = enabled,
         enableDismissFromEndToStart = enabled,
-        onDismiss = { value ->
-            // Строку не убираем сами: задача уедет из списка, когда обновится база
-            when (value) {
-                SwipeToDismissBoxValue.EndToStart -> onSwipeTomorrow()
-                SwipeToDismissBoxValue.StartToEnd -> onSwipeSchedule()
-                SwipeToDismissBoxValue.Settled -> Unit
-            }
-            scope.launch { state.reset() }
-        },
+        onDismiss = onDismiss,
         backgroundContent = {
             val toTomorrow = state.dismissDirection == SwipeToDismissBoxValue.EndToStart
             Row(
