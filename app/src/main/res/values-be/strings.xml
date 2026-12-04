@@ -191,8 +191,6 @@
     <string name="support_link">Падтрымаць праект (Boosty)</string>
     <string name="backup_drive_soon">Копія на Google Дыск з\'явіцца ў адным з наступных абнаўленняў.</string>
 
-    <string name="coming_soon_diary">Беражлівы дзённік з\'явіцца ў адным з наступных абнаўленняў.</string>
-
     <string name="cd_add_task">Дадаць задачу</string>
     <string name="cd_add_to_day">Дадаць на %s</string>
     <string name="cd_mark_done">Адзначыць выкананай</string>
@@ -531,4 +529,43 @@
     <string name="diary_q_tomorrow_gentle">Як можна паклапаціцца пра сябе заўтра?</string>
     <string name="diary_q_tomorrow_skip">Што заўтра можна не рабіць?</string>
     <string name="diary_q_tomorrow_week">Чаго хочацца на гэтым тыдні — не са спраў, а для душы?</string>
+
+    <!-- Дзённік: старонка дня -->
+    <string name="diary_how_was_day">Як прайшоў дзень?</string>
+    <string name="diary_mood_hard">цяжка</string>
+    <string name="diary_mood_low">так сабе</string>
+    <string name="diary_mood_even">роўна</string>
+    <string name="diary_mood_good">добра</string>
+    <string name="diary_mood_great">выдатна</string>
+    <string name="diary_energy">Сілы</string>
+    <string name="diary_energy_low">мала</string>
+    <string name="diary_energy_normal">звычайна</string>
+    <string name="diary_energy_high">шмат</string>
+    <string name="diary_emotions">Што адчувалася</string>
+    <string name="cd_diary_emotions_open">Паказаць усе словы</string>
+    <string name="cd_diary_emotions_close">Згарнуць</string>
+    <string name="diary_emotion_calm">спакой</string>
+    <string name="diary_emotion_joy">радасць</string>
+    <string name="diary_emotion_gratitude">удзячнасць</string>
+    <string name="diary_emotion_interest">цікавасць</string>
+    <string name="diary_emotion_pride">гонар</string>
+    <string name="diary_emotion_tenderness">пяшчота</string>
+    <string name="diary_emotion_hope">надзея</string>
+    <string name="diary_emotion_relief">палёгка</string>
+    <string name="diary_emotion_tired">стома</string>
+    <string name="diary_emotion_anxious">трывога</string>
+    <string name="diary_emotion_sad">сум</string>
+    <string name="diary_emotion_irritated">раздражненне</string>
+    <string name="diary_emotion_lonely">адзінота</string>
+    <string name="diary_emotion_confused">разгубленасць</string>
+    <string name="diary_emotion_bored">нуда</string>
+    <string name="diary_emotion_overwhelmed">перагружанасць</string>
+    <string name="diary_other_question">Іншае пытанне</string>
+    <string name="diary_add_question">Яшчэ пытанне</string>
+    <string name="diary_answer_hint">Можна ў двух словах</string>
+    <string name="diary_notes">Нататкі</string>
+    <string name="diary_notes_hint">Што заўгодна пра дзень</string>
+    <string name="diary_yesterday">учора</string>
+    <string name="diary_to_today">Перайсці на сёння</string>
+    <string name="diary_to_yesterday">Вярнуцца да ўчора</string>
 </resources>

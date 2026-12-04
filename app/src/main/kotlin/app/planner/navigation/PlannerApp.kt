@@ -1,6 +1,5 @@
 package app.planner.navigation
 
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -20,8 +19,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -37,9 +39,11 @@ import androidx.navigation.navArgument
 import app.planner.R
 import app.planner.common.UiLink
 import app.planner.common.UiMessage
+import app.planner.common.fittingStyle
 import app.planner.common.resolve
 import app.planner.core.designsystem.theme.PlannerTheme
 import app.planner.core.domain.model.Reminder
+import app.planner.feature.diary.DiaryDayScreen
 import app.planner.feature.goals.GoalScreen
 import app.planner.feature.goals.GoalsScreen
 import app.planner.feature.habits.HabitsScreen
@@ -199,6 +203,16 @@ private fun SnackbarMessages(
 /** Нижняя панель с пятью вкладками. */
 @Composable
 private fun BottomTabs(navController: NavHostController, destination: NavDestination?) {
+    // Подписи — в одну строку и одного размера: с крупным шрифтом в настройках телефона или на узком
+    // экране «Тыдзень» иначе разрывался бы на «Тыдзен / ь». Не влезают — все чуть мельче (fittingStyle),
+    // но не мельче обычного размера. На очень узком экране, где не влезает и он, — многоточие.
+    // Ширина одной вкладки — ширина окна на пять, минус поля по краям подписи
+    val windowWidth = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
+    val labelStyle = fittingStyle(
+        words = Tab.entries.map { stringResource(it.label) },
+        width = windowWidth / Tab.entries.size - 8.dp,
+        base = MaterialTheme.typography.labelMedium,
+    )
     NavigationBar(containerColor = MaterialTheme.colorScheme.background, tonalElevation = 0.dp) {
         Tab.entries.forEach { tab ->
             val selected = destination.isInside(tab)
@@ -228,7 +242,9 @@ private fun BottomTabs(navController: NavHostController, destination: NavDestina
                     }
                 },
                 icon = { Icon(tab.icon, null) },
-                label = { Text(stringResource(tab.label)) },
+                label = {
+                    Text(stringResource(tab.label), style = labelStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                },
                 colors = NavigationBarItemDefaults.colors(
                     indicatorColor = MaterialTheme.colorScheme.primaryContainer,
                     selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -324,11 +340,7 @@ private fun PlannerNavHost(navController: NavHostController, padding: PaddingVal
             }
         }
         composable(Tab.DIARY.route) {
-            ComingSoon(
-                R.string.nav_diary,
-                R.string.coming_soon_diary,
-                padding
-            )
+            DiaryDayScreen(contentPadding = padding)
         }
 
         composable(Routes.SETTINGS) {
@@ -354,25 +366,3 @@ private fun PlannerNavHost(navController: NavHostController, padding: PaddingVal
  */
 private fun NavDestination?.isInside(tab: Tab): Boolean =
     this?.hierarchy?.any { it.route == tab.route } == true
-
-/** Заглушка для разделов следующих этапов (сейчас — дневник). */
-@Composable
-private fun ComingSoon(title: Int, text: Int, padding: PaddingValues) {
-    Column(
-        Modifier
-            .fillMaxSize()
-            .padding(padding)
-            .padding(20.dp)
-    ) {
-        Text(
-            stringResource(title),
-            style = MaterialTheme.typography.headlineMedium,
-            modifier = Modifier.padding(top = 16.dp)
-        )
-        Text(
-            stringResource(text),
-            color = PlannerTheme.paper.inkMuted,
-            modifier = Modifier.padding(top = 12.dp)
-        )
-    }
-}

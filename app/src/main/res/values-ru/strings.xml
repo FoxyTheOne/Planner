@@ -190,8 +190,6 @@
     <string name="support_link">Поддержать проект (Boosty)</string>
     <string name="backup_drive_soon">Копия на Google Диск появится в одном из следующих обновлений.</string>
 
-    <string name="coming_soon_diary">Бережный дневник появится в одном из следующих обновлений.</string>
-
     <string name="cd_add_task">Добавить задачу</string>
     <string name="cd_add_to_day">Добавить на %s</string>
     <string name="cd_mark_done">Отметить выполненной</string>
@@ -530,4 +528,43 @@
     <string name="diary_q_tomorrow_gentle">Как можно позаботиться о себе завтра?</string>
     <string name="diary_q_tomorrow_skip">Что завтра можно не делать?</string>
     <string name="diary_q_tomorrow_week">Чего хочется на этой неделе — не из дел, а для души?</string>
+
+    <!-- Дневник: страница дня -->
+    <string name="diary_how_was_day">Как прошёл день?</string>
+    <string name="diary_mood_hard">тяжело</string>
+    <string name="diary_mood_low">так себе</string>
+    <string name="diary_mood_even">ровно</string>
+    <string name="diary_mood_good">хорошо</string>
+    <string name="diary_mood_great">отлично</string>
+    <string name="diary_energy">Силы</string>
+    <string name="diary_energy_low">мало</string>
+    <string name="diary_energy_normal">обычно</string>
+    <string name="diary_energy_high">много</string>
+    <string name="diary_emotions">Что чувствовалось</string>
+    <string name="cd_diary_emotions_open">Показать все слова</string>
+    <string name="cd_diary_emotions_close">Свернуть</string>
+    <string name="diary_emotion_calm">спокойствие</string>
+    <string name="diary_emotion_joy">радость</string>
+    <string name="diary_emotion_gratitude">благодарность</string>
+    <string name="diary_emotion_interest">интерес</string>
+    <string name="diary_emotion_pride">гордость</string>
+    <string name="diary_emotion_tenderness">нежность</string>
+    <string name="diary_emotion_hope">надежда</string>
+    <string name="diary_emotion_relief">облегчение</string>
+    <string name="diary_emotion_tired">усталость</string>
+    <string name="diary_emotion_anxious">тревога</string>
+    <string name="diary_emotion_sad">грусть</string>
+    <string name="diary_emotion_irritated">раздражение</string>
+    <string name="diary_emotion_lonely">одиночество</string>
+    <string name="diary_emotion_confused">растерянность</string>
+    <string name="diary_emotion_bored">скука</string>
+    <string name="diary_emotion_overwhelmed">перегруз</string>
+    <string name="diary_other_question">Другой вопрос</string>
+    <string name="diary_add_question">Ещё вопрос</string>
+    <string name="diary_answer_hint">Можно в двух словах</string>
+    <string name="diary_notes">Заметки</string>
+    <string name="diary_notes_hint">Что угодно о дне</string>
+    <string name="diary_yesterday">вчера</string>
+    <string name="diary_to_today">Перейти на сегодня</string>
+    <string name="diary_to_yesterday">Вернуться ко вчера</string>
 </resources>

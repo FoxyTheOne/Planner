@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
@@ -218,7 +219,10 @@ fun DashedRule(modifier: Modifier = Modifier) {
     }
 }
 
-/** Плашка-таблетка: быстрые даты, части дня, привычки. */
+/**
+ * Плашка-таблетка: быстрые даты, части дня, привычки, слова в дневнике.
+ * selectable, а не просто clickable: TalkBack скажет «выбрано» / «не выбрано».
+ */
 @Composable
 fun PaperChip(
     text: String,
@@ -237,7 +241,7 @@ fun PaperChip(
                 if (selected) Modifier.background(MaterialTheme.colorScheme.primaryContainer, shape)
                 else Modifier.border(0.5.dp, MaterialTheme.colorScheme.outline, shape),
             )
-            .clickable(onClick = onClick)
+            .selectable(selected = selected, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 8.dp),
     )
 }

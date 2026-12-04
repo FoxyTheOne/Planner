@@ -197,7 +197,6 @@
     <string name="backup_drive_soon">Google Drive backup is coming in a later update.</string>
 
     <!-- Скоро -->
-    <string name="coming_soon_diary">A gentle daily diary is coming in a later update.</string>
 
     <!-- Описания для TalkBack -->
     <string name="cd_add_task">Add task</string>
@@ -507,4 +506,43 @@
     <string name="diary_q_tomorrow_gentle">How could you take care of yourself tomorrow?</string>
     <string name="diary_q_tomorrow_skip">What could you skip tomorrow?</string>
     <string name="diary_q_tomorrow_week">What would you like this week — not a task, just for you?</string>
+
+    <!-- Дневник: страница дня -->
+    <string name="diary_how_was_day">How was the day?</string>
+    <string name="diary_mood_hard">hard</string>
+    <string name="diary_mood_low">so-so</string>
+    <string name="diary_mood_even">steady</string>
+    <string name="diary_mood_good">good</string>
+    <string name="diary_mood_great">great</string>
+    <string name="diary_energy">Energy</string>
+    <string name="diary_energy_low">low</string>
+    <string name="diary_energy_normal">usual</string>
+    <string name="diary_energy_high">plenty</string>
+    <string name="diary_emotions">Feelings</string>
+    <string name="cd_diary_emotions_open">Show all words</string>
+    <string name="cd_diary_emotions_close">Collapse</string>
+    <string name="diary_emotion_calm">calm</string>
+    <string name="diary_emotion_joy">joy</string>
+    <string name="diary_emotion_gratitude">gratitude</string>
+    <string name="diary_emotion_interest">interest</string>
+    <string name="diary_emotion_pride">pride</string>
+    <string name="diary_emotion_tenderness">tenderness</string>
+    <string name="diary_emotion_hope">hope</string>
+    <string name="diary_emotion_relief">relief</string>
+    <string name="diary_emotion_tired">tiredness</string>
+    <string name="diary_emotion_anxious">anxiety</string>
+    <string name="diary_emotion_sad">sadness</string>
+    <string name="diary_emotion_irritated">irritation</string>
+    <string name="diary_emotion_lonely">loneliness</string>
+    <string name="diary_emotion_confused">confusion</string>
+    <string name="diary_emotion_bored">boredom</string>
+    <string name="diary_emotion_overwhelmed">overwhelm</string>
+    <string name="diary_other_question">Another question</string>
+    <string name="diary_add_question">One more question</string>
+    <string name="diary_answer_hint">A few words are enough</string>
+    <string name="diary_notes">Notes</string>
+    <string name="diary_notes_hint">Anything about the day</string>
+    <string name="diary_yesterday">yesterday</string>
+    <string name="diary_to_today">Go to today</string>
+    <string name="diary_to_yesterday">Back to yesterday</string>
 </resources>
