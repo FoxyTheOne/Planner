@@ -568,4 +568,13 @@
     <string name="diary_yesterday">учора</string>
     <string name="diary_to_today">Перайсці на сёння</string>
     <string name="diary_to_yesterday">Вярнуцца да ўчора</string>
+
+    <!-- Дневник: лента -->
+    <string name="diary_feed_title">Усе запісы</string>
+    <string name="diary_search_hint">Пошук па запісах</string>
+    <string name="diary_year_ago">Год таму · %1$s</string>
+    <string name="diary_other_day">Запісаць за іншы дзень</string>
+    <string name="diary_feed_empty">Запісаў пакуль няма</string>
+    <string name="diary_search_empty">Нічога не знойдзена</string>
+    <string name="diary_feed_energy">сілы: %1$s</string>
 </resources>

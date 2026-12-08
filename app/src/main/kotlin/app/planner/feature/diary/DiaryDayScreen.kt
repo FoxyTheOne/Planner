@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -24,7 +25,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Refresh
@@ -76,10 +79,17 @@ import java.time.LocalDate
  * LifecycleResumeEffect — «пока экран на виду»: блок выполняется, когда экран показался
  * (открыли вкладку, вернулись в приложение), а onPauseOrDispose — когда скрылся.
  * Показался — проверяем, не сменился ли день; скрылся — дописываем набранное в базу.
+ *
+ * Тот же экран открывается из ленты на прошлый день (какой — DiaryDayViewModel берёт из адреса).
+ *
+ * @param onOpenFeed открыть ленту — значок в углу сегодняшней страницы; null — значка нет.
+ * @param onBack стрелка «Назад» — у страницы прошлого дня; null — стрелки нет (это вкладка).
  */
 @Composable
 fun DiaryDayScreen(
     contentPadding: PaddingValues,
+    onOpenFeed: (() -> Unit)? = null,
+    onBack: (() -> Unit)? = null,
     viewModel: DiaryDayViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -90,6 +100,8 @@ fun DiaryDayScreen(
     DiaryDayContent(
         state = state,
         contentPadding = contentPadding,
+        onOpenFeed = onOpenFeed,
+        onBack = onBack,
         onShowDay = viewModel::showDay,
         onMood = viewModel::setMood,
         onEnergy = viewModel::setEnergy,
@@ -114,6 +126,8 @@ fun DiaryDayScreen(
 fun DiaryDayContent(
     state: DiaryDayUiState,
     contentPadding: PaddingValues,
+    onOpenFeed: (() -> Unit)?,
+    onBack: (() -> Unit)?,
     onShowDay: (LocalDate) -> Unit,
     onMood: (Mood) -> Unit,
     onEnergy: (Energy) -> Unit,
@@ -133,7 +147,7 @@ fun DiaryDayContent(
             .verticalScroll(rememberScrollState())
             .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp),
     ) {
-        DiaryHeader(state, onShowDay)
+        DiaryHeader(state, onOpenFeed, onBack, onShowDay)
         // Пока запись не прочитана — только заголовок, без пустых полей (см. DiaryDayUiState.loaded)
         if (!state.loaded) return@Column
 
@@ -193,18 +207,50 @@ fun DiaryDayContent(
 }
 
 /**
- * «Пятница», ниже «4 декабря». Ночью (до 5 утра) дневник открывает вчерашний день — тогда
- * у даты пометка «вчера» и кнопка перейти на сегодняшнюю запись (и обратно).
+ * «Пятница», ниже «4 декабря» (запись прошлых лет — с годом). Ночью (до 5 утра) дневник открывает
+ * вчерашний день — тогда у даты пометка «вчера» и кнопка перейти на сегодняшнюю запись (и обратно).
+ *
+ * Справа на сегодняшней странице — значок ленты «Все записи»; слева на странице прошлого дня — «Назад».
+ * offset сдвигает кнопки к краям на поле вокруг значка: сам значок встаёт ровно по краю текста.
  */
 @Composable
-private fun DiaryHeader(state: DiaryDayUiState, onShowDay: (LocalDate) -> Unit) {
+private fun DiaryHeader(
+    state: DiaryDayUiState,
+    onOpenFeed: (() -> Unit)?,
+    onBack: (() -> Unit)?,
+    onShowDay: (LocalDate) -> Unit,
+) {
     val date = state.draft.date
     val yesterday = state.today.minusDays(1)
-    Column(Modifier.padding(top = 8.dp)) {
+    Row(Modifier.padding(top = 8.dp)) {
+        if (onBack != null) {
+            IconButton(onClick = onBack, modifier = Modifier.offset(x = (-12).dp)) {
+                Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.cd_back))
+            }
+        }
+        DiaryDate(state, date, yesterday, onShowDay, Modifier.weight(1f))
+        if (onOpenFeed != null) {
+            IconButton(onClick = onOpenFeed, modifier = Modifier.offset(x = 12.dp)) {
+                Icon(Icons.Outlined.AutoStories, stringResource(R.string.diary_feed_title))
+            }
+        }
+    }
+}
+
+/** Дата страницы и ночные кнопки «Перейти на сегодня» / «Вернуться ко вчера» (см. [DiaryHeader]). */
+@Composable
+private fun DiaryDate(
+    state: DiaryDayUiState,
+    date: LocalDate,
+    yesterday: LocalDate,
+    onShowDay: (LocalDate) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier) {
         Text(DateTexts.weekday(date), style = MaterialTheme.typography.headlineMedium)
         val mark = if (date == yesterday) " · " + stringResource(R.string.diary_yesterday) else ""
         Text(
-            DateTexts.dayMonth(date) + mark,
+            DateTexts.dayMonthYear(date, state.today) + mark,
             style = MaterialTheme.typography.bodyMedium,
             color = PlannerTheme.paper.inkMuted,
         )

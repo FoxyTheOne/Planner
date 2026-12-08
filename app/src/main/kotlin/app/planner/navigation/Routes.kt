@@ -44,7 +44,9 @@ enum class Tab(val route: String, val label: Int, val icon: ImageVector, val hom
 
     // «Цели» — так же: все цели и экран одной цели
     GOALS("goals_tab", R.string.nav_goals, Icons.Outlined.Flag, home = Routes.GOALS_OVERVIEW),
-    DIARY("diary", R.string.nav_diary, Icons.Outlined.EditNote),
+
+    // «Дневник» — сегодняшняя страница, лента записей и страница прошлого дня
+    DIARY("diary_tab", R.string.nav_diary, Icons.Outlined.EditNote, home = Routes.DIARY_TODAY),
 }
 
 /** Адреса экранов, которых нет на нижней панели. */
@@ -96,6 +98,20 @@ object Routes {
 
     /** Готовый адрес конкретной цели, например "goal/2". */
     fun goal(id: Long): String = "goal/$id"
+
+    // --- Дневник ---
+
+    /** Сегодняшняя страница дневника — первый экран вкладки. */
+    const val DIARY_TODAY = "diary"
+
+    /** Лента: все записи, поиск, «Год назад». */
+    const val DIARY_FEED = "diary/feed"
+
+    /** Шаблон адреса страницы прошлого дня; день — тем же числом, что и у экрана дня ([ARG_EPOCH_DAY]). */
+    const val DIARY_DAY = "diary/day/{$ARG_EPOCH_DAY}"
+
+    /** Готовый адрес страницы дневника за день [date], например "diary/day/20720". */
+    fun diaryDay(date: LocalDate): String = "diary/day/${date.toEpochDay()}"
 }
 
 //1. На «Неделе» нажали на день → navController.navigate(Routes.day(date)) → получается адрес "day/20720".

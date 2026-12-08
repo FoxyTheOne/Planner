@@ -44,6 +44,7 @@ import app.planner.common.resolve
 import app.planner.core.designsystem.theme.PlannerTheme
 import app.planner.core.domain.model.Reminder
 import app.planner.feature.diary.DiaryDayScreen
+import app.planner.feature.diary.DiaryFeedScreen
 import app.planner.feature.goals.GoalScreen
 import app.planner.feature.goals.GoalsScreen
 import app.planner.feature.habits.HabitsScreen
@@ -221,7 +222,7 @@ private fun BottomTabs(navController: NavHostController, destination: NavDestina
                 onClick = {
                     val home = tab.home
                     if (selected && home != null) {
-                        // Повторное нажатие на открытую вкладку «Списки» или «Цели» — назад к её первому экрану.
+                        // Повторное нажатие на открытую вкладку «Списки», «Цели» или «Дневник» — назад к её первому экрану.
                         // popBackStack(адрес, inclusive = false) убирает из истории всё,
                         // что открыто поверх этого адреса, а сам адрес оставляет
                         navController.popBackStack(home, inclusive = false)
@@ -339,8 +340,30 @@ private fun PlannerNavHost(navController: NavHostController, padding: PaddingVal
                 GoalScreen(onBack = navController::popBackStack, contentPadding = padding)
             }
         }
-        composable(Tab.DIARY.route) {
-            DiaryDayScreen(contentPadding = padding)
+        // Вкладка «Дневник» — тоже вложенный граф: сегодняшняя страница, лента и страница прошлого дня.
+        // Из ленты открывается любой день — тем же экраном страницы, только с датой в адресе
+        navigation(route = Tab.DIARY.route, startDestination = Routes.DIARY_TODAY) {
+            val openDiaryDay: (LocalDate) -> Unit = { date -> navController.navigate(Routes.diaryDay(date)) }
+            composable(Routes.DIARY_TODAY) {
+                DiaryDayScreen(
+                    contentPadding = padding,
+                    onOpenFeed = { navController.navigate(Routes.DIARY_FEED) },
+                )
+            }
+            composable(Routes.DIARY_FEED) {
+                DiaryFeedScreen(
+                    onBack = navController::popBackStack,
+                    onOpenDay = openDiaryDay,
+                    contentPadding = padding,
+                )
+            }
+            // Дату из адреса "diary/day/20720" DiaryDayViewModel достанет сама, через SavedStateHandle
+            composable(
+                Routes.DIARY_DAY,
+                arguments = listOf(navArgument(Routes.ARG_EPOCH_DAY) { type = NavType.LongType }),
+            ) {
+                DiaryDayScreen(contentPadding = padding, onBack = navController::popBackStack)
+            }
         }
 
         composable(Routes.SETTINGS) {

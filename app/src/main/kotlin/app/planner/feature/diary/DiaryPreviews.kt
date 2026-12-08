@@ -4,13 +4,15 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import app.planner.core.designsystem.preview.PlannerScreenPreviews
 import app.planner.core.designsystem.theme.PlannerTheme
+import app.planner.core.domain.model.DiaryAnswer
+import app.planner.core.domain.model.DiaryEntry
 import app.planner.core.domain.model.Emotion
 import app.planner.core.domain.model.Energy
 import app.planner.core.domain.model.Mood
 import app.planner.preview.SampleData
 
 /*
- * Превью страницы дня в дневнике. Откройте файл в Android Studio и включите вид «Split».
+ * Превью дневника: страница дня и лента. Откройте файл в Android Studio и включите вид «Split».
  */
 
 /** Вечер: настроение и силы отмечены, на вопрос ответили, добавили второй, выбраны два слова. */
@@ -37,6 +39,8 @@ private fun DiaryDayPreview() {
                 loaded = true,
             ),
             contentPadding = PaddingValues(),
+            onOpenFeed = {},
+            onBack = null,
             onShowDay = {},
             onMood = {},
             onEnergy = {},
@@ -64,6 +68,8 @@ private fun DiaryNightPreview() {
                 loaded = true,
             ),
             contentPadding = PaddingValues(),
+            onOpenFeed = {},
+            onBack = null,
             onShowDay = {},
             onMood = {},
             onEnergy = {},
@@ -72,6 +78,34 @@ private fun DiaryNightPreview() {
             onRefreshQuestion = {},
             onAddQuestion = {},
             onNotes = {},
+        )
+    }
+}
+
+/** Лента: «Год назад», три записи за два месяца — с настроением и без. */
+@PlannerScreenPreviews
+@Composable
+private fun DiaryFeedPreview() {
+    val today = SampleData.today
+    val yearAgo = DiaryEntry(today.minusYears(1), mood = Mood.EVEN, answers = listOf(DiaryAnswer(null, "Первый снег")))
+    val entries = listOf(
+        DiaryEntry(
+            date = today,
+            mood = Mood.GOOD,
+            energy = Energy.NORMAL,
+            emotions = setOf(Emotion.CALM, Emotion.TIRED),
+            answers = listOf(DiaryAnswer("good_small", "Чай с мамой на кухне"), DiaryAnswer(null, "Длинный день, но спокойный.")),
+        ),
+        DiaryEntry(today.minusDays(2), mood = Mood.LOW, answers = listOf(DiaryAnswer(null, "Голова болела с утра."))),
+        DiaryEntry(today.minusMonths(1), answers = listOf(DiaryAnswer("tomorrow_one", "Позвонить бабушке"))),
+        yearAgo,
+    )
+    PlannerTheme {
+        DiaryFeedContent(
+            state = DiaryFeedUiState(entries = entries, today = today, yearAgo = yearAgo, loaded = true),
+            contentPadding = PaddingValues(),
+            onBack = {},
+            onOpenDay = {},
         )
     }
 }

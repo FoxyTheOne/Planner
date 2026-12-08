@@ -567,4 +567,13 @@
     <string name="diary_yesterday">вчера</string>
     <string name="diary_to_today">Перейти на сегодня</string>
     <string name="diary_to_yesterday">Вернуться ко вчера</string>
+
+    <!-- Дневник: лента -->
+    <string name="diary_feed_title">Все записи</string>
+    <string name="diary_search_hint">Поиск по записям</string>
+    <string name="diary_year_ago">Год назад · %1$s</string>
+    <string name="diary_other_day">Записать за другой день</string>
+    <string name="diary_feed_empty">Записей пока нет</string>
+    <string name="diary_search_empty">Ничего не нашлось</string>
+    <string name="diary_feed_energy">силы: %1$s</string>
 </resources>

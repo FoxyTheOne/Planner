@@ -1,5 +1,6 @@
 package app.planner.feature.diary
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.planner.common.TodayClock
@@ -10,6 +11,7 @@ import app.planner.core.domain.model.Emotion
 import app.planner.core.domain.model.Energy
 import app.planner.core.domain.model.Mood
 import app.planner.core.domain.repository.IDiaryRepository
+import app.planner.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -33,6 +35,8 @@ import javax.inject.Inject
  * @param hasMoreQuestions есть ли ещё вопросы — показывать ли «↻» и «+ Ещё вопрос».
  * @param loaded запись дня прочитана из базы. До этого страницу не рисуем: иначе на миг мелькнула бы
  *   пустая страница, а правки в ней потерялись бы.
+ * @param fixedDay страница открыта из ленты на конкретный день — он не меняется ни ночью,
+ *   ни на следующий день, а кнопок «Перейти на сегодня» нет.
  */
 data class DiaryDayUiState(
     val draft: DiaryDraft,
@@ -40,6 +44,7 @@ data class DiaryDayUiState(
     val night: Boolean = false,
     val hasMoreQuestions: Boolean = false,
     val loaded: Boolean = false,
+    val fixedDay: Boolean = false,
 )
 
 /**
@@ -55,22 +60,31 @@ data class DiaryDayUiState(
  * Почему черновик не «подписан» на базу, как другие экраны: база присылала бы обратно то, что мы
  * только что записали, — и курсор в поле прыгал бы, а буквы, набранные за это время, терялись.
  * Поэтому запись дня читается один раз — при открытии (и при возвращении на экран, см. [onResume]).
+ *
+ * Один и тот же экран — и сегодняшняя страница (вкладка «Дневник»), и страница прошлого дня
+ * из ленты. Какой день открыть, видно по адресу экрана: в "diary/day/20720" день есть
+ * ([Routes.ARG_EPOCH_DAY], достаём через [SavedStateHandle]), в "diary" — нет, значит сегодня.
  */
 @HiltViewModel
 class DiaryDayViewModel @Inject constructor(
+    savedStateHandle: SavedStateHandle,
     private val diary: IDiaryRepository,
     private val todayClock: TodayClock,
 ) : ViewModel() {
 
     private val bank = DiaryBank.questions
 
+    /** День из адреса экрана; null — сегодняшняя страница, день выбирается по часам (DiaryDay). */
+    private val fixedDate: LocalDate? = savedStateHandle.get<Long>(Routes.ARG_EPOCH_DAY)?.let(LocalDate::ofEpochDay)
+
     // Сама запись читается в onResume — он случается и при первом показе экрана
     private val _state = MutableStateFlow(
         LocalDateTime.now(todayClock.clock).let { now ->
             DiaryDayUiState(
-                draft = DiaryDraft(DiaryDay.of(now)),
+                draft = DiaryDraft(fixedDate ?: DiaryDay.of(now)),
                 today = now.toLocalDate(),
-                night = DiaryDay.isNight(now.toLocalTime()),
+                night = fixedDate == null && DiaryDay.isNight(now.toLocalTime()),
+                fixedDay = fixedDate != null,
             )
         },
     )
@@ -96,10 +110,16 @@ class DiaryDayViewModel @Inject constructor(
      * приложение могло пролежать свёрнутым до следующего вечера — тогда открываем новую запись.
      * Ночью выбранный день (вчера или сегодня) не трогаем — его выбирают кнопкой на странице.
      * День тот же — перечитываем запись: её могли поменять, например восстановив резервную копию.
+     * Страница прошлого дня из ленты ([fixedDate]) день не меняет — только перечитывает запись.
      */
     fun onResume() {
         val now = LocalDateTime.now(todayClock.clock)
         val today = now.toLocalDate()
+        if (fixedDate != null) {
+            _state.value = _state.value.copy(today = today)
+            load(fixedDate)
+            return
+        }
         val night = DiaryDay.isNight(now.toLocalTime())
         val shown = _state.value.draft.date
         val keep = night && (shown == today || shown == today.minusDays(1))

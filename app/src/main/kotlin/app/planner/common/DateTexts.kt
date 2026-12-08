@@ -3,6 +3,7 @@ package app.planner.common
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.time.temporal.TemporalAdjusters
@@ -34,6 +35,15 @@ object DateTexts {
     fun dayMonthYear(date: LocalDate, today: LocalDate): String =
         if (date.year == today.year) dayMonth(date)
         else DateTimeFormatter.ofPattern("d MMMM yyyy", locale).format(date)
+
+    /**
+     * «Декабрь», а если месяц не этого года — «Декабрь 2025». Для заголовков месяцев в ленте дневника.
+     * FULL_STANDALONE — месяц «сам по себе» (декабрь), а не «4 декабря»: в русском и белорусском они разные.
+     */
+    fun month(month: YearMonth, today: LocalDate): String {
+        val name = month.month.getDisplayName(TextStyle.FULL_STANDALONE, locale).replaceFirstChar { it.titlecase(locale) }
+        return if (month.year == today.year) name else "$name ${month.year}"
+    }
 
     /** «Чт 24» */
     fun shortDay(date: LocalDate): String = "${weekdayShort(date.dayOfWeek)} ${date.dayOfMonth}"

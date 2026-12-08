@@ -545,4 +545,13 @@
     <string name="diary_yesterday">yesterday</string>
     <string name="diary_to_today">Go to today</string>
     <string name="diary_to_yesterday">Back to yesterday</string>
+
+    <!-- Дневник: лента -->
+    <string name="diary_feed_title">All entries</string>
+    <string name="diary_search_hint">Search entries</string>
+    <string name="diary_year_ago">A year ago · %1$s</string>
+    <string name="diary_other_day">Write about another day</string>
+    <string name="diary_feed_empty">No entries yet</string>
+    <string name="diary_search_empty">Nothing found</string>
+    <string name="diary_feed_energy">energy: %1$s</string>
 </resources>

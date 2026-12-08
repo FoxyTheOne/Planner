@@ -5,8 +5,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
@@ -31,6 +33,7 @@ import java.time.ZoneOffset
  * день «съедет» на вчера). Здесь он сделан один раз, а наружу выходят обычные LocalDate.
  *
  * @param onPick выбранный день; окно после этого нужно закрыть (вызывающий убирает его сам).
+ * @param latest самый поздний день, который можно выбрать (дневник: не позже сегодня); null — любой.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -38,9 +41,15 @@ fun PlannerDatePickerDialog(
     initial: LocalDate,
     onPick: (LocalDate) -> Unit,
     onDismiss: () -> Unit,
+    latest: LocalDate? = null,
 ) {
     val state = rememberDatePickerState(
-        initialSelectedDateMillis = initial.atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli(),
+        initialSelectedDateMillis = initial.toUtcMillis(),
+        // SelectableDates — «какие дни можно нажать»: остальные календарь покажет бледными
+        selectableDates = if (latest == null) DatePickerDefaults.AllDates else object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis <= latest.toUtcMillis()
+            override fun isSelectableYear(year: Int) = year <= latest.year
+        },
     )
     DatePickerDialog(
         onDismissRequest = onDismiss,
@@ -92,3 +101,6 @@ fun PlannerTimePickerDialog(
         ) { TimePicker(state = state) }
     }
 }
+
+/** Полночь этого дня по UTC в миллисекундах — так дни понимает календарь Material 3 (см. PlannerDatePickerDialog). */
+private fun LocalDate.toUtcMillis(): Long = atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli()
