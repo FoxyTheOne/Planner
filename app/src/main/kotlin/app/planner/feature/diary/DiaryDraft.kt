@@ -64,7 +64,7 @@ object DiaryPage {
 
     /**
      * Страница при открытии: всё из записи дня, а если в ней ещё нет ответов на вопросы —
-     * пустой вопрос дня (один и тот же, сколько ни открывай).
+     * пустой вопрос дня (один и тот же, сколько ни открывай; не трудный — см. DiaryQuestions).
      *
      * @param answered история ответов для выбора вопроса (см. IDiaryRepository.answeredSince).
      */
@@ -79,7 +79,8 @@ object DiaryPage {
         val questions = answers.mapNotNull { a -> a.questionKey?.let { PageQuestion(it, a.text) } }
         val notes = answers.filter { it.questionKey == null }.joinToString("\n\n") { it.text }
         val shown = questions.ifEmpty {
-            listOfNotNull(DiaryQuestions.pick(bank, date, answered)?.let { PageQuestion(it.key) })
+            // ofTheDay — вопрос дня: трудных при открытии не бывает, только по «↻» или «+ Ещё вопрос»
+            listOfNotNull(DiaryQuestions.pick(bank, date, answered, ofTheDay = true)?.let { PageQuestion(it.key) })
         }
         return DiaryDraft(
             date = date,

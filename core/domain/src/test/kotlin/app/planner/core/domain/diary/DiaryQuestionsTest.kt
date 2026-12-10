@@ -45,6 +45,18 @@ class DiaryQuestionsTest {
     }
 
     @Test
+    fun `question of the day is never hard`() {
+        // Сто дней подряд: вопрос дня — ни разу не трудный. Листая «↻», до трудных дойти можно —
+        // это проверяет `refresh goes through all questions and then runs out`
+        for (days in 0L until 100L) {
+            val ofTheDay = DiaryQuestions.pick(bank, monday.plusDays(days), emptyList(), ofTheDay = true)
+            assertNotEquals(HARD, ofTheDay?.theme)
+        }
+        // Только трудные в банке — вопроса дня нет вовсе (лучше пустая страница, чем сразу о тяжёлом)
+        assertNull(DiaryQuestions.pick(bank.filter { it.theme == HARD }, monday, emptyList(), ofTheDay = true))
+    }
+
+    @Test
     fun `hard question - not more often than once in four days`() {
         val hardOnMonday = listOf(AnsweredQuestion(monday, "hard_1"))
         val onlyHard = bank.filter { it.theme == HARD }

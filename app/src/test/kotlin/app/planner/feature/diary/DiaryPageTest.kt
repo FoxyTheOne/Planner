@@ -30,7 +30,7 @@ class DiaryPageTest {
     @Test
     fun `new day shows the question of the day`() {
         val page = DiaryPage.open(null, dec4, bank, emptyList())
-        val ofTheDay = DiaryQuestions.pick(bank, dec4, emptyList())!!
+        val ofTheDay = DiaryQuestions.pick(bank, dec4, emptyList(), ofTheDay = true)!!
         assertEquals(listOf(PageQuestion(ofTheDay.key)), page.questions)
         assertEquals("", page.notes)
     }

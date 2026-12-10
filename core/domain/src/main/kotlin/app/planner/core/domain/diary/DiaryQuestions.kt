@@ -17,7 +17,9 @@ data class AnsweredQuestion(val date: LocalDate, val key: String)
  *
  * Правила:
  * 1. Трудные вопросы (тема HARD) — не чаще раза в [HARD_GAP_DAYS] дня: дневник не должен каждый вечер
- *    спрашивать о тяжёлом.
+ *    спрашивать о тяжёлом. И вопросом дня трудный не бывает вовсе — только если сама попросила
+ *    другой вопрос («↻» или «+ Ещё вопрос», решили 2026-12-10): открыла дневник — а там сразу о тяжёлом,
+ *    так не надо.
  * 2. На что отвечали последние [REPEAT_GAP_DAYS] дней, не повторяем — пока есть из чего выбрать.
  *    Всё уже было — повторяем: лучше знакомый вопрос, чем никакого.
  * 3. Вопрос дня один и тот же, сколько ни открывай дневник: «случайный» порядок вопросов
@@ -37,6 +39,7 @@ object DiaryQuestions {
      * @param bank все вопросы, из которых выбираем (встроенные, а потом и свои).
      * @param answered история ответов (хватит последних [REPEAT_GAP_DAYS] дней; ответы этого дня — тоже).
      * @param skip какие вопросы не предлагать: уже есть на странице дня или пролистаны кнопкой «↻».
+     * @param ofTheDay выбираем вопрос дня — тот, что стоит на странице при открытии: трудных не предлагаем.
      * @return null — предлагать нечего (всё пролистали).
      */
     fun pick(
@@ -44,6 +47,7 @@ object DiaryQuestions {
         date: LocalDate,
         answered: List<AnsweredQuestion>,
         skip: Set<String> = emptySet(),
+        ofTheDay: Boolean = false,
     ): DiaryQuestion? {
         val recent = answered.filter { it.date <= date && it.date > date.minusDays(REPEAT_GAP_DAYS.toLong()) }
         val themeOf = bank.associate { it.key to it.theme }
@@ -56,7 +60,8 @@ object DiaryQuestions {
         // Порядок дня: перемешиваем вопросы, а «зерно» случайности — номер дня. В один и тот же день
         // порядок всегда один и тот же. sortedBy(key) — чтобы порядок не зависел от того, как пришёл банк
         val ordered = bank.sortedBy { it.key }.shuffled(Random(date.toEpochDay()))
-        val allowed = ordered.filter { it.key !in skip && !(hardLately && it.theme == QuestionTheme.HARD) }
+        val noHard = ofTheDay || hardLately
+        val allowed = ordered.filter { it.key !in skip && !(noHard && it.theme == QuestionTheme.HARD) }
         return allowed.firstOrNull { it.key !in recentKeys } ?: allowed.firstOrNull()
     }
 
