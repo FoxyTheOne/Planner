@@ -577,4 +577,16 @@
     <string name="diary_feed_empty">Запісаў пакуль няма</string>
     <string name="diary_search_empty">Нічога не знойдзена</string>
     <string name="diary_feed_energy">сілы: %1$s</string>
+
+    <!-- Дневник: график настроения и сил -->
+    <string name="cd_prev_month">Папярэдні месяц</string>
+    <string name="cd_next_month">Наступны месяц</string>
+    <string name="diary_chart_empty">У гэтым месяцы адзнак няма</string>
+    <string name="diary_chart_summary">%1$s, настрой: %2$s</string>
+    <plurals name="diary_chart_days">
+        <item quantity="one">%1$s — %2$d дзень</item>
+        <item quantity="few">%1$s — %2$d дні</item>
+        <item quantity="many">%1$s — %2$d дзён</item>
+        <item quantity="other">%1$s — %2$d дня</item>
+    </plurals>
 </resources>

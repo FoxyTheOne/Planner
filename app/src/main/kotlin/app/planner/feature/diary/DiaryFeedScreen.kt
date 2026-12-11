@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -56,12 +57,14 @@ import app.planner.core.designsystem.theme.PlannerTheme
 import app.planner.core.domain.model.DiaryEntry
 import app.planner.core.domain.model.Emotion
 import java.time.LocalDate
+import java.time.YearMonth
 
 /**
  * Лента дневника — все записи, от новых к старым, по месяцам. Открывается значком
  * «Все записи» на сегодняшней странице. Нажали на день — открылась его страница, там можно дописать.
  *
- * Сверху — поиск, тихая строка «Год назад» (если в тот день писали) и «Записать за другой день».
+ * Сверху — поиск, график настроения и сил за месяц (DiaryChartView), тихая строка «Год назад»
+ * (если в тот день писали) и «Записать за другой день». При поиске всё это прячется.
  * Дни без записей в ленте не показываем: лента не должна выглядеть «дырявой» и упрекать пропусками.
  *
  * @param onOpenDay открыть страницу дня (записанного или выбранного в календаре).
@@ -104,6 +107,15 @@ fun DiaryFeedContent(
     val months = remember(found) { DiaryFeed.byMonth(found) }
     val searching = query.isNotBlank()
 
+    // График: какой месяц показан. Храним «сколько месяцев назад от текущего» — простое число,
+    // его rememberSaveable переживёт и поворот экрана. 0 — текущий месяц
+    var monthsBack by rememberSaveable { mutableIntStateOf(0) }
+    val thisMonth = YearMonth.from(state.today)
+    // Самый ранний месяц с отметками; null — отметок нет совсем, и графика нет
+    val firstMonth = remember(state.entries) { DiaryChart.firstMonth(state.entries) }
+    val chartMonth = thisMonth.minusMonths(monthsBack.toLong())
+    val chartDays = remember(state.entries, chartMonth) { DiaryChart.month(state.entries, chartMonth) }
+
     Column(
         Modifier
             .fillMaxSize()
@@ -127,6 +139,21 @@ fun DiaryFeedContent(
             // держится за верхнюю строку, оставил бы его за краем экрана
             if (!state.loaded) return@LazyColumn
             if (!searching) {
+                firstMonth?.let { first ->
+                    item(key = "chart") {
+                        DiaryChartView(
+                            days = chartDays,
+                            month = chartMonth,
+                            today = state.today,
+                            first = first,
+                            last = thisMonth,
+                            // Месяц → «сколько месяцев назад»: разница в годах × 12 плюс разница в месяцах
+                            onMonth = { m -> monthsBack = (thisMonth.year - m.year) * 12 + thisMonth.monthValue - m.monthValue },
+                            onOpenDay = onOpenDay,
+                            modifier = Modifier.padding(bottom = 8.dp),
+                        )
+                    }
+                }
                 state.yearAgo?.let { entry ->
                     item(key = "year_ago") { YearAgoRow(entry.date, state.today, onClick = { onOpenDay(entry.date) }) }
                 }

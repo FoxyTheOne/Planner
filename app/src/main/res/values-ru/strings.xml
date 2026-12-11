@@ -576,4 +576,16 @@
     <string name="diary_feed_empty">Записей пока нет</string>
     <string name="diary_search_empty">Ничего не нашлось</string>
     <string name="diary_feed_energy">силы: %1$s</string>
+
+    <!-- Дневник: график настроения и сил -->
+    <string name="cd_prev_month">Предыдущий месяц</string>
+    <string name="cd_next_month">Следующий месяц</string>
+    <string name="diary_chart_empty">В этом месяце отметок нет</string>
+    <string name="diary_chart_summary">%1$s, настроение: %2$s</string>
+    <plurals name="diary_chart_days">
+        <item quantity="one">%1$s — %2$d день</item>
+        <item quantity="few">%1$s — %2$d дня</item>
+        <item quantity="many">%1$s — %2$d дней</item>
+        <item quantity="other">%1$s — %2$d дня</item>
+    </plurals>
 </resources>
